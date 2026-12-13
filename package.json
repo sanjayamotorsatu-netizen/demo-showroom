@@ -4,7 +4,12 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+      "scripts": {
+    "dev": "next dev",
+    "build": "npx @cloudflare/next-on-pages",
+    "start": "next start",
+    "pages:build": "npx @cloudflare/next-on-pages"
+  },
     "start": "next start",
     "pages:build": "npx @cloudflare/next-on-pages"
   },
