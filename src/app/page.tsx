@@ -19,14 +19,14 @@ export default function KatalogPublikPage() {
   const [motors, setMotors] = useState<Motor[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [filterStatus, setFilterStatus] = useState<string>("Tersedia");
-  const NOMOR_WA = "6281234567890";
+  const NOMOR_WA = "6285136005456";
 
   const fetchMotors = async () => {
     setLoading(true);
     const { data, error } = await supabase
       .from("motor")
       .select("id, nama_motor, warna, tahun, no_polisi, harga_tawar, status")
+      .in("status", ["Ready", "Titipan"])
       .order("nama_motor", { ascending: true });
     if (!error && data) setMotors(data as Motor[]);
     setLoading(false);
@@ -45,20 +45,15 @@ export default function KatalogPublikPage() {
 
   const buatLinkWA = (motor: Motor) => {
     const pesan = `Halo Sanjaya Motor Sport, saya mau tanya unit *${motor.nama_motor}* (${motor.warna || "-"}, Tahun ${motor.tahun || "-"}, Plat ${motor.no_polisi || "-"}) harga ${formatRupiah(motor.harga_tawar)}. Apakah masih ready?`;
-    return `https://wa.me{NOMOR_WA}?text=${encodeURIComponent(pesan)}`;
+    return "https://" + "wa.me/" + NOMOR_WA + "?text=" + encodeURIComponent(pesan);
   };
 
-  const filteredMotors = motors.filter((m) => {
-    const cocokCari =
-      m.nama_motor.toLowerCase().includes(search.toLowerCase()) ||
-      (m.warna && m.warna.toLowerCase().includes(search.toLowerCase())) ||
-      (m.no_polisi && m.no_polisi.toLowerCase().includes(search.toLowerCase())) ||
-      (m.tahun && m.tahun.toString().includes(search));
-
-    if (filterStatus === "Tersedia") return cocokCari && (m.status === "Ready" || m.status === "Titipan");
-    if (filterStatus === "Semua") return cocokCari;
-    return cocokCari && m.status === filterStatus;
-  });
+  const filteredMotors = motors.filter((m) =>
+    m.nama_motor.toLowerCase().includes(search.toLowerCase()) ||
+    (m.warna && m.warna.toLowerCase().includes(search.toLowerCase())) ||
+    (m.no_polisi && m.no_polisi.toLowerCase().includes(search.toLowerCase())) ||
+    (m.tahun && m.tahun.toString().includes(search))
+  );
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900">
       <header className="bg-slate-900 text-white sticky top-0 z-20 shadow-md">
@@ -78,27 +73,18 @@ export default function KatalogPublikPage() {
       </header>
 
       <main className="max-w-5xl mx-auto px-3 sm:px-4 py-5">
-        <div className="bg-white p-3 rounded-xl shadow-sm border border-slate-200 mb-4 flex flex-col sm:flex-row gap-2.5">
+        <div className="bg-white p-3 rounded-xl shadow-sm border border-slate-200 mb-4 flex gap-2">
           <div className="relative flex-1">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input type="text" placeholder="Cari motor, warna, tahun, atau plat nomor..." value={search} onChange={(e) => setSearch(e.target.value)} className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-500" />
+            <input type="text" placeholder="Cari nama motor, warna, tahun, atau plat nomor..." value={search} onChange={(e) => setSearch(e.target.value)} className="w-full pl-9 pr-3 py-2 text-sm border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-yellow-500" />
           </div>
-          <div className="flex gap-2">
-            <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="text-sm border border-slate-300 rounded-lg px-3 py-2 bg-white">
-              <option value="Tersedia">Ready &amp; Titipan</option>
-              <option value="Ready">Ready Saja</option>
-              <option value="Titipan">Titipan</option>
-              <option value="Terjual">Terjual</option>
-              <option value="Semua">Semua Data</option>
-            </select>
-            <button onClick={fetchMotors} className="p-2 border border-slate-300 rounded-lg hover:bg-slate-100 text-slate-600">
-              <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-            </button>
-          </div>
+          <button onClick={fetchMotors} title="Muat ulang stok" className="p-2.5 border border-slate-300 rounded-lg hover:bg-slate-100 text-slate-600">
+            <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
+          </button>
         </div>
 
         <div className="flex items-center justify-between mb-2 px-1 text-xs text-slate-600">
-          <span>Menampilkan <strong>{filteredMotors.length}</strong> unit motor</span>
+          <span>Stok Tersedia: <strong>{filteredMotors.length}</strong> unit</span>
           <span>Geser tabel &rarr;</span>
         </div>
 
@@ -113,15 +99,14 @@ export default function KatalogPublikPage() {
                   <th className="py-3 px-3 border-r border-slate-700 text-center w-20">Tahun</th>
                   <th className="py-3 px-3 border-r border-slate-700 min-w-[120px]">No. Polisi</th>
                   <th className="py-3 px-3 border-r border-slate-700 min-w-[135px]">Harga Tawar</th>
-                  <th className="py-3 px-3 border-r border-slate-700 text-center w-24">Status</th>
                   <th className="py-3 px-3 text-center min-w-[115px]">Tanya Unit</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200">
                 {loading ? (
-                  <tr><td colSpan={8} className="py-10 text-center text-slate-500">Memuat daftar stok motor...</td></tr>
+                  <tr><td colSpan={7} className="py-10 text-center text-slate-500">Memuat daftar stok motor...</td></tr>
                 ) : filteredMotors.length === 0 ? (
-                  <tr><td colSpan={8} className="py-10 text-center text-slate-500">Belum ada unit motor yang cocok.</td></tr>
+                  <tr><td colSpan={7} className="py-10 text-center text-slate-500">Belum ada unit stok motor yang tersedia.</td></tr>
                 ) : (
                   filteredMotors.map((motor, index) => (
                     <tr key={motor.id} className="hover:bg-yellow-50/60 odd:bg-white even:bg-slate-50/70">
@@ -131,20 +116,11 @@ export default function KatalogPublikPage() {
                       <td className="py-2.5 px-3 border-r border-slate-200 text-center font-medium">{motor.tahun || "-"}</td>
                       <td className="py-2.5 px-3 border-r border-slate-200 font-mono text-xs uppercase text-slate-700">{motor.no_polisi || "-"}</td>
                       <td className="py-2.5 px-3 border-r border-slate-200 font-bold text-emerald-700">{formatRupiah(motor.harga_tawar)}</td>
-                      <td className="py-2.5 px-3 border-r border-slate-200 text-center">
-                        <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-semibold ${motor.status === "Ready" ? "bg-emerald-100 text-emerald-800" : motor.status === "Titipan" ? "bg-amber-100 text-amber-800" : "bg-rose-100 text-rose-800"}`}>
-                          {motor.status}
-                        </span>
-                      </td>
                       <td className="py-2.5 px-3 text-center">
-                        {motor.status === "Terjual" ? (
-                          <span className="text-xs text-slate-400 font-medium">Sold Out</span>
-                        ) : (
-                          <a href={buatLinkWA(motor)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg shadow-sm">
-                            <MessageCircle className="w-3.5 h-3.5" />
-                            <span>Chat WA</span>
-                          </a>
-                        )}
+                        <a href={buatLinkWA(motor)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg shadow-sm">
+                          <MessageCircle className="w-3.5 h-3.5" />
+                          <span>Chat WA</span>
+                        </a>
                       </td>
                     </tr>
                   ))
