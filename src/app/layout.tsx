@@ -5,6 +5,7 @@ export const metadata: Metadata = {
   title: "Sanjaya Motor Sport — Katalog Stok Motor Bekas Berkualitas",
   description:
     "Daftar stok unit motor bekas siap pakai di Sanjaya Motor Sport. Cek tipe, tahun, warna, nomor polisi, dan harga penawaran terbaru.",
+  manifest: "/manifest.webmanifest",
   openGraph: {
     title: "Sanjaya Motor Sport — Katalog Stok Motor Bekas",
     description:
@@ -30,6 +31,17 @@ export default function RootLayout({
     <html lang="id">
       <body className="antialiased min-h-screen flex flex-col bg-slate-50 text-slate-900">
         {children}
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `
+              if ('serviceWorker' in navigator) {
+                window.addEventListener('load', function() {
+                  navigator.serviceWorker.register('/sw.js');
+                });
+              }
+            `,
+          }}
+        />
       </body>
     </html>
   );
