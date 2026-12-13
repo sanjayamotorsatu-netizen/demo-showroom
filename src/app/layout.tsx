@@ -1,0 +1,36 @@
+import type { Metadata, Viewport } from "next";
+import "./globals.css";
+
+export const metadata: Metadata = {
+  title: "Sanjaya Motor Satu — Katalog Stok Motor Bekas Berkualitas",
+  description:
+    "Daftar stok unit motor bekas siap pakai di Sanjaya Motor Satu. Cek tipe, tahun, warna, nomor polisi, dan harga penawaran terbaru.",
+  manifest: "/manifest.json",
+  openGraph: {
+    title: "Sanjaya Motor Satu — Katalog Stok Motor Bekas",
+    description:
+      "Cek daftar stok motor ready terbaru lengkap dengan tahun, warna, plat nomor, dan harga penawaran.",
+    type: "website",
+    locale: "id_ID",
+  },
+};
+
+export const viewport: Viewport = {
+  themeColor: "#0f172a",
+  width: "device-width",
+  initialScale: 1,
+};
+
+export default function RootLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  return (
+    <html lang="id">
+      <body className="antialiased min-h-screen flex flex-col">
+        {children}
+      </body>
+    </html>
+  );
+}
