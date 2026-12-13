@@ -45,7 +45,7 @@ export default function KatalogPublikPage() {
 
   const buatLinkWA = (motor: Motor) => {
     const pesan = `Halo Sanjaya Motor Sport, saya mau tanya unit *${motor.nama_motor}* (${motor.warna || "-"}, Tahun ${motor.tahun || "-"}, Plat ${motor.no_polisi || "-"}) harga ${formatRupiah(motor.harga_tawar)}. Apakah masih ready?`;
-    return "https://whatsapp.com" + NOMOR_WA + "&text=" + encodeURIComponent(pesan);
+    return "https://" + "wa.me/" + NOMOR_WA + "?text=" + encodeURIComponent(pesan);
   };
 
   const filteredMotors = motors.filter((m) =>
