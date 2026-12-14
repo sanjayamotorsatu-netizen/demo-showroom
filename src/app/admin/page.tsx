@@ -1,366 +1,535 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { supabase } from "@/lib/supabase";
-import { Plus, Pencil, Trash2, LogOut, ArrowLeft, X, Save, Sun, Moon, Wrench } from "lucide-react";
-import Link from "next/link";
+import React, { useState, useEffect, useMemo, useRef } from "react";
+import { createClient } from "@supabase/supabase-js";
+import {
+  Sun, Moon, LogOut, Plus, Search, Upload, Download,
+  Edit2, Trash2
+} from "lucide-react";
 
-interface MotorAdmin {
+const SUPABASE_HOST = "eumtntpobiuflvcbkgdr";
+const supabase = createClient(
+  `https://${SUPABASE_HOST}.supabase.co`,
+  "sb_publishable__JUaj_ZbbxuAuY6IDwSDPw_HJn_HCRd"
+);
+
+export interface Motor {
   id: string;
+  created_at?: string;
   nama_motor: string;
-  warna: string | null;
-  tahun: number | null;
-  no_polisi: string | null;
+  warna: string;
+  tahun: string;
+  no_polisi: string;
   status: "Ready" | "Terjual" | "Titipan";
   harga_tawar: number;
-  tanggal_masuk: string | null;
-  beli_dari: string | null;
-  alamat_penjual: string | null;
+  tanggal_masuk: string;
+  beli_dari: string;
+  alamat_penjual: string;
   harga_beli: number;
   nominal_pembelian: number;
   pembiayaan: number;
-  tanggal_keluar: string | null;
-  jual_ke: string | null;
-  alamat_pembeli: string | null;
-  no_hp_pembeli: string | null;
+  tanggal_keluar: string;
+  jual_ke: string;
+  alamat_pembeli: string;
+  no_hp_pembeli: string;
   harga_jual: number;
   jumlah_bayar: number;
 }
 
-interface BiayaItem {
+export interface Pembiayaan {
   id: string;
-  motor_id: string | null;
+  created_at?: string;
+  motor_id: string;
   no_polisi: string;
   tanggal: string;
   nominal: number;
-  keterangan: string | null;
-  motor?: { nama_motor: string; warna: string | null; tahun: number | null };
+  keterangan: string;
 }
 
-const formKosong = {
-  nama_motor: "", warna: "", tahun: new Date().getFullYear(), no_polisi: "",
-  status: "Ready" as "Ready" | "Terjual" | "Titipan", harga_tawar: 0,
+const emptyForm: Omit<Motor, "id" | "created_at"> = {
+  nama_motor: "",
+  warna: "",
+  tahun: new Date().getFullYear().toString(),
+  no_polisi: "",
+  status: "Ready",
+  harga_tawar: 0,
   tanggal_masuk: new Date().toISOString().split("T")[0],
-  beli_dari: "", alamat_penjual: "", harga_beli: 0, nominal_pembelian: 0, pembiayaan: 0,
-  tanggal_keluar: "", jual_ke: "", alamat_pembeli: "", no_hp_pembeli: "",
-  harga_jual: 0, jumlah_bayar: 0,
+  beli_dari: "",
+  alamat_penjual: "",
+  harga_beli: 0,
+  nominal_pembelian: 0,
+  pembiayaan: 0,
+  tanggal_keluar: "",
+  jual_ke: "",
+  alamat_pembeli: "",
+  no_hp_pembeli: "",
+  harga_jual: 0,
+  jumlah_bayar: 0,
 };
 
-const TABS = [
-  "Utama", "Motor Masuk", "Pembiayaan", "Stock Motor",
-  "Motor Titipan", "Motor Keluar", "Piutang Motor",
-  "Perputaran Modal", "Laporan Modal"
-];
-
 export default function AdminPage() {
-  const [user, setUser] = useState<any>(null);
-  const [email, setEmail] = useState("");
+  const [session, setSession] = useState<any>(null);
+  const [email, setEmail] = useState("sanjayamotorsatu@gmail.com");
   const [password, setPassword] = useState("");
-  const [authError, setAuthError] = useState("");
-  const [loadingAuth, setLoadingAuth] = useState(true);
-  const [dark, setDark] = useState(false);
-  const [activeTab, setActiveTab] = useState("Utama");
+  const [authLoading, setAuthLoading] = useState(false);
+  const [darkMode, setDarkMode] = useState(true);
 
-  const [motors, setMotors] = useState<MotorAdmin[]>([]);
-  const [biayaList, setBiayaList] = useState<BiayaItem[]>([]);
+  const [motors, setMotors] = useState<Motor[]>([]);
+  const [pembiayaanList, setPembiayaanList] = useState<Pembiayaan[]>([]);
   const [loadingData, setLoadingData] = useState(false);
 
-  const [showForm, setShowForm] = useState(false);
-  const [editId, setEditId] = useState<string | null>(null);
-  const [form, setForm] = useState(formKosong);
-  const [saving, setSaving] = useState(false);
+  const [activeTab, setActiveTab] = useState<string>("semua");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedMonth, setSelectedMonth] = useState<string>(
+    String(new Date().getMonth() + 1).padStart(2, "0")
+  );
+  const [selectedYear, setSelectedYear] = useState<string>(
+    String(new Date().getFullYear())
+  );
 
-  const [platBiaya, setPlatBiaya] = useState("");
-  const [tglBiaya, setTglBiaya] = useState(new Date().toISOString().split("T")[0]);
-  const [nomBiaya, setNomBiaya] = useState(0);
-  const [ketBiaya, setKetBiaya] = useState("");
+  const [showModal, setShowModal] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [formData, setFormData] = useState(emptyForm);
 
+  const [biayaPlat, setBiayaPlat] = useState("");
+  const [biayaTanggal, setBiayaTanggal] = useState(
+    new Date().toISOString().split("T")[0]
+  );
+  const [biayaNominal, setBiayaNominal] = useState("");
+  const [biayaKet, setBiayaKet] = useState("");
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   useEffect(() => {
-    const saved = localStorage.getItem("sms_theme");
-    if (saved === "dark") setDark(true);
     supabase.auth.getSession().then(({ data: { session } }) => {
-      setUser(session?.user ?? null);
-      setLoadingAuth(false);
-      if (session?.user) fetchAll();
+      setSession(session);
+      if (session) fetchAllData();
     });
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_e, session) => {
+      setSession(session);
+      if (session) fetchAllData();
+    });
+    return () => subscription.unsubscribe();
   }, []);
 
-  const toggleTheme = () => {
-    const next = !dark;
-    setDark(next);
-    localStorage.setItem("sms_theme", next ? "dark" : "light");
+  const fetchAllData = async () => {
+    setLoadingData(true);
+    const { data: mData } = await supabase
+      .from("motor")
+      .select("*")
+      .order("tanggal_masuk", { ascending: false })
+      .order("created_at", { ascending: false });
+    const { data: pData } = await supabase
+      .from("pembiayaan")
+      .select("*")
+      .order("tanggal", { ascending: false });
+    if (mData) setMotors(mData as Motor[]);
+    if (pData) setPembiayaanList(pData as Pembiayaan[]);
+    setLoadingData(false);
   };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    setAuthError("");
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) setAuthError("Email atau password salah!");
-    else { setUser(data.user); fetchAll(); }
+    setAuthLoading(true);
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) alert("Login gagal: " + error.message);
+    setAuthLoading(false);
   };
 
-  const fetchAll = async () => {
-    setLoadingData(true);
-    const { data: mData } = await supabase.from("motor").select("*").order("tanggal_masuk", { ascending: false });
-    const { data: bData } = await supabase.from("pembiayaan").select("*, motor(nama_motor, warna, tahun)").order("tanggal", { ascending: false });
-    if (mData) setMotors(mData as MotorAdmin[]);
-    if (bData) setBiayaList(bData as BiayaItem[]);
-    setLoadingData(false);
-  };
-  const cariUnitTerbaruByPlat = (plat: string) => {
-    const bersih = plat.trim().toUpperCase();
-    if (!bersih) return null;
-    const cocok = motors.filter(m => (m.no_polisi || "").trim().toUpperCase() === bersih);
-    if (cocok.length === 0) return null;
-    const belumTerjual = cocok.find(m => m.status !== "Terjual");
-    return belumTerjual || cocok[0];
-  };
-
-  const unitTerpilihBiaya = cariUnitTerbaruByPlat(platBiaya);
-
-  const handleSimpanBiaya = async (e: React.FormEvent) => {
+  const handleSaveMotor = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!unitTerpilihBiaya) { alert("Plat nomor tidak ditemukan di data motor masuk!"); return; }
-    setSaving(true);
-    await supabase.from("pembiayaan").insert([{
-      motor_id: unitTerpilihBiaya.id,
-      no_polisi: unitTerpilihBiaya.no_polisi,
-      tanggal: tglBiaya,
-      nominal: nomBiaya,
-      keterangan: ketBiaya,
-    }]);
-    const totalBaru = (unitTerpilihBiaya.pembiayaan || 0) + nomBiaya;
-    await supabase.from("motor").update({ pembiayaan: totalBaru }).eq("id", unitTerpilihBiaya.id);
-    setPlatBiaya(""); setNomBiaya(0); setKetBiaya("");
-    setSaving(false);
-    fetchAll();
-  };
-
-  const handleHapusBiaya = async (item: BiayaItem) => {
-    if (!confirm("Hapus catatan biaya ini?")) return;
-    await supabase.from("pembiayaan").delete().eq("id", item.id);
-    if (item.motor_id) {
-      const target = motors.find(m => m.id === item.motor_id);
-      if (target) {
-        const sisa = Math.max(0, (target.pembiayaan || 0) - (item.nominal || 0));
-        await supabase.from("motor").update({ pembiayaan: sisa }).eq("id", target.id);
-      }
+    const payload = { ...formData, no_polisi: formData.no_polisi.toUpperCase().trim() };
+    if (editingId) {
+      const { error } = await supabase.from("motor").update(payload).eq("id", editingId);
+      if (error) return alert("Gagal update: " + error.message);
+    } else {
+      const { error } = await supabase.from("motor").insert([payload]);
+      if (error) return alert("Gagal tambah: " + error.message);
     }
-    fetchAll();
+    setShowModal(false);
+    setEditingId(null);
+    setFormData(emptyForm);
+    fetchAllData();
   };
 
-  const bukaFormTambah = () => { setEditId(null); setForm(formKosong); setShowForm(true); };
-  const bukaFormEdit = (m: MotorAdmin) => {
-    setEditId(m.id);
-    setForm({
-      nama_motor: m.nama_motor || "", warna: m.warna || "", tahun: m.tahun || 2020,
-      no_polisi: m.no_polisi || "", status: m.status, harga_tawar: m.harga_tawar || 0,
-      tanggal_masuk: m.tanggal_masuk || "", beli_dari: m.beli_dari || "",
-      alamat_penjual: m.alamat_penjual || "", harga_beli: m.harga_beli || 0,
-      nominal_pembelian: m.nominal_pembelian || 0, pembiayaan: m.pembiayaan || 0,
-      tanggal_keluar: m.tanggal_keluar || "", jual_ke: m.jual_ke || "",
-      alamat_pembeli: m.alamat_pembeli || "", no_hp_pembeli: m.no_hp_pembeli || "",
-      harga_jual: m.harga_jual || 0, jumlah_bayar: m.jumlah_bayar || 0,
-    });
-    setShowForm(true);
+  const handleDeleteMotor = async (id: string) => {
+    if (!confirm("Yakin hapus data unit ini?")) return;
+    await supabase.from("motor").delete().eq("id", id);
+    fetchAllData();
   };
 
-  const handleSimpanMotor = async (e: React.FormEvent) => {
+  const handleAddPembiayaan = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaving(true);
-    const payload = { ...form, tanggal_masuk: form.tanggal_masuk || null, tanggal_keluar: form.tanggal_keluar || null };
-    if (editId) await supabase.from("motor").update(payload).eq("id", editId);
-    else await supabase.from("motor").insert([payload]);
-    setSaving(false); setShowForm(false); fetchAll();
+    const plat = biayaPlat.toUpperCase().trim();
+    const matching = motors
+      .filter((m) => m.no_polisi?.toUpperCase().trim() === plat)
+      .sort((a, b) => (b.tanggal_masuk || "").localeCompare(a.tanggal_masuk || ""));
+    if (matching.length === 0) return alert("Plat nomor tidak ditemukan di database!");
+
+    const target = matching[0];
+    const nom = Number(biayaNominal) || 0;
+    await supabase.from("pembiayaan").insert([{
+      motor_id: target.id,
+      no_polisi: plat,
+      tanggal: biayaTanggal,
+      nominal: nom,
+      keterangan: biayaKet,
+    }]);
+    await supabase.from("motor").update({
+      pembiayaan: (Number(target.pembiayaan) || 0) + nom,
+    }).eq("id", target.id);
+
+    setBiayaPlat("");
+    setBiayaNominal("");
+    setBiayaKet("");
+    fetchAllData();
   };
 
-  const handleHapusMotor = async (id: string, nama: string) => {
-    if (confirm(`Yakin hapus ${nama}?`)) { await supabase.from("motor").delete().eq("id", id); fetchAll(); }
+  const handleBackupCSV = () => {
+    const headers = Object.keys(emptyForm);
+    const rows = motors.map((m) =>
+      headers.map((h) => `"${String((m as any)[h] ?? "").replace(/"/g, '""')}"`).join(",")
+    );
+    const blob = new Blob([[headers.join(","), ...rows].join("\n")], { type: "text/csv" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `backup_sanjaya_motor_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
   };
 
-  const rp = (n: number) => new Intl.NumberFormat("id-ID", { style: "currency", currency: "IDR", minimumFractionDigits: 0 }).format(n || 0);
-  const hitungHari = (masuk: string | null, keluar: string | null) => {
-    if (!masuk) return "-";
-    const t1 = new Date(masuk).getTime();
-    const t2 = keluar ? new Date(keluar).getTime() : Date.now();
-    return Math.max(0, Math.floor((t2 - t1) / 86400000)) + " Hari";
+  const handleImportCSV = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async (ev) => {
+      const text = String(ev.target?.result || "");
+      const lines = text.split(/\r?\n/).filter((l) => l.trim());
+      if (lines.length < 2) return alert("File CSV kosong!");
+      const headers = lines[0].split(",").map((h) => h.replace(/^"|"$/g, "").trim());
+      const numFields = ["harga_tawar", "harga_beli", "nominal_pembelian", "pembiayaan", "harga_jual", "jumlah_bayar"];
+      const records = lines.slice(1).map((line) => {
+        const vals = line.match(/(".*?"|[^",\s]+)(?=\s*,|\s*$)/g) || line.split(",");
+        const obj: any = { ...emptyForm };
+        headers.forEach((h, i) => {
+          if (h in obj) {
+            const clean = (vals[i] || "").replace(/^"|"$/g, "").trim();
+            obj[h] = numFields.includes(h) ? Number(clean.replace(/[^0-9.-]/g, "")) || 0 : clean;
+          }
+        });
+        return obj;
+      });
+      const { error } = await supabase.from("motor").insert(records);
+      if (error) alert("Gagal impor CSV: " + error.message);
+      else {
+        alert(`Berhasil mengimpor ${records.length} data motor!`);
+        fetchAllData();
+      }
+    };
+    reader.readAsText(file);
+  };
+  const rp = (n: number) => "Rp " + (Number(n) || 0).toLocaleString("id-ID");
+
+  const calcLama = (masuk?: string, keluar?: string) => {
+    if (!masuk) return 0;
+    const start = new Date(masuk).getTime();
+    const end = keluar ? new Date(keluar).getTime() : Date.now();
+    return Math.max(0, Math.floor((end - start) / (1000 * 60 * 60 * 24)));
   };
 
-  if (loadingAuth) return <div className="p-10 text-center">Memeriksa akses...</div>;
-  if (!user) {
+  const sisaUtang = (m: Motor) => Math.max(0, (Number(m.harga_beli) || 0) - (Number(m.nominal_pembelian) || 0));
+  const sisaPiutang = (m: Motor) =>
+    m.status === "Terjual" ? Math.max(0, (Number(m.harga_jual) || 0) - (Number(m.jumlah_bayar) || 0)) : 0;
+
+  const filteredMotors = useMemo(() => {
+    const q = searchQuery.toLowerCase();
+    return motors.filter((m) => {
+      const matchSearch =
+        !q ||
+        m.nama_motor?.toLowerCase().includes(q) ||
+        m.no_polisi?.toLowerCase().includes(q) ||
+        m.beli_dari?.toLowerCase().includes(q) ||
+        m.jual_ke?.toLowerCase().includes(q);
+      if (!matchSearch) return false;
+      if (activeTab === "ready") return m.status === "Ready";
+      if (activeTab === "titipan") return m.status === "Titipan";
+      if (activeTab === "terjual") return m.status === "Terjual";
+      if (activeTab === "utang") return sisaUtang(m) > 0;
+      if (activeTab === "piutang") return sisaPiutang(m) > 0;
+      if (activeTab === "lama") return m.status !== "Terjual" && calcLama(m.tanggal_masuk) >= 30;
+      return true;
+    });
+  }, [motors, searchQuery, activeTab]);
+
+  const ymFilter = `${selectedYear}-${selectedMonth}`;
+  const laporanMasuk = useMemo(
+    () => motors.filter((m) => (m.tanggal_masuk || "").startsWith(ymFilter)),
+    [motors, ymFilter]
+  );
+  const laporanKeluar = useMemo(
+    () => motors.filter((m) => m.status === "Terjual" && (m.tanggal_keluar || "").startsWith(ymFilter)),
+    [motors, ymFilter]
+  );
+  const laporanStock = useMemo(
+    () => motors.filter((m) => m.status === "Ready" || m.status === "Titipan"),
+    [motors]
+  );
+
+  if (!session) {
     return (
-      <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
-        <form onSubmit={handleLogin} className="bg-white w-full max-w-sm rounded-2xl p-6 shadow-xl space-y-4">
-          <div className="text-center"><h1 className="font-bold text-lg text-slate-900">Login Admin Showroom</h1><p className="text-xs text-slate-500">Sanjaya Motor Sport</p></div>
-          {authError && <p className="text-xs text-rose-600 bg-rose-50 p-2 rounded-lg text-center">{authError}</p>}
-          <div><label className="block text-xs font-semibold mb-1">Email Admin</label><input type="email" required value={email} onChange={e => setEmail(e.target.value)} className="w-full border rounded-lg px-3 py-2 text-sm" /></div>
-          <div><label className="block text-xs font-semibold mb-1">Password</label><input type="password" required value={password} onChange={e => setPassword(e.target.value)} className="w-full border rounded-lg px-3 py-2 text-sm" /></div>
-          <button type="submit" className="w-full bg-slate-900 text-yellow-400 font-bold py-2.5 rounded-lg text-sm">Masuk ke Pembukuan</button>
-          <Link href="/" className="block text-center text-xs text-slate-500 pt-2">&larr; Kembali ke Katalog Publik</Link>
+      <div className="min-h-screen flex items-center justify-center bg-slate-950 text-white p-4">
+        <form onSubmit={handleLogin} className="w-full max-w-sm bg-slate-900 p-6 rounded-2xl border border-slate-800 space-y-4">
+          <h1 className="text-xl font-bold text-center text-amber-400">Admin Sanjaya Motor Sport</h1>
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="w-full p-2.5 rounded-lg bg-slate-800 border border-slate-700" required />
+          <input type="password" placeholder="Kata Sandi" value={password} onChange={(e) => setPassword(e.target.value)} className="w-full p-2.5 rounded-lg bg-slate-800 border border-slate-700" required />
+          <button disabled={authLoading} className="w-full py-2.5 rounded-lg bg-amber-500 text-slate-950 font-bold">
+            {authLoading ? "Memproses..." : "Masuk Pembukuan"}
+          </button>
         </form>
       </div>
     );
   }
-  const listFilter = motors.filter(m => {
-    if (activeTab === "Stock Motor") return m.status === "Ready" || m.status === "Titipan";
-    if (activeTab === "Motor Titipan") return m.status === "Titipan";
-    if (activeTab === "Motor Keluar") return m.status === "Terjual";
-    if (activeTab === "Piutang Motor") return m.status === "Terjual" && (m.harga_jual - m.jumlah_bayar) > 0;
-    return true;
-  });
 
-  const modalStok = motors.filter(m => m.status !== "Terjual").reduce((a, m) => a + (m.harga_beli + m.pembiayaan), 0);
-  const totalOmzet = motors.filter(m => m.status === "Terjual").reduce((a, m) => a + m.harga_jual, 0);
-  const totalLaba = motors.filter(m => m.status === "Terjual").reduce((a, m) => a + (m.harga_jual - (m.harga_beli + m.pembiayaan)), 0);
-  const totalPiutang = motors.filter(m => m.status === "Terjual").reduce((a, m) => a + Math.max(0, m.harga_jual - m.jumlah_bayar), 0);
-  const totalUtangBeli = motors.reduce((a, m) => a + Math.max(0, m.harga_beli - m.nominal_pembelian), 0);
+  const tabs = [
+    { id: "semua", label: `Semua (${motors.length})` },
+    { id: "ready", label: "Ready" },
+    { id: "titipan", label: "Titipan" },
+    { id: "terjual", label: "Terjual" },
+    { id: "utang", label: "Utang Beli" },
+    { id: "piutang", label: "Piutang Jual" },
+    { id: "lama", label: "Stok >30hr" },
+    { id: "pembiayaan", label: "Pembiayaan" },
+    { id: "laporan", label: "Laporan Bulanan" },
+    { id: "ringkasan", label: "Ringkasan" },
+  ];
 
   return (
-    <div className={`min-h-screen pb-10 transition-colors duration-300 ${dark ? "bg-slate-950 text-slate-100" : "bg-slate-100 text-slate-900"}`}>
-      <header className="bg-slate-900 text-white px-4 py-3 sticky top-0 z-20 flex items-center justify-between border-b border-slate-800">
+    <div className={darkMode ? "min-h-screen bg-slate-950 text-slate-100" : "min-h-screen bg-slate-100 text-slate-900"}>
+      <header className="sticky top-0 z-20 px-4 py-3 border-b border-slate-800 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-2">
+        <div className="font-bold text-amber-400">SANJAYA MOTOR SPORT — ADMIN</div>
         <div className="flex items-center gap-2">
-          <Link href="/" className="p-1.5 bg-slate-800 rounded-lg text-slate-300"><ArrowLeft className="w-4 h-4" /></Link>
-          <h1 className="font-bold text-sm sm:text-base text-yellow-400">Pembukuan Sanjaya Motor</h1>
-        </div>
-        <div className="flex items-center gap-2">
-          <button onClick={toggleTheme} className="relative w-8 h-8 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center overflow-hidden">
-            <Sun className={`w-4 h-4 text-yellow-400 absolute transition-all duration-500 ${dark ? "rotate-90 scale-0 opacity-0" : "rotate-0 scale-100 opacity-100"}`} />
-            <Moon className={`w-4 h-4 text-sky-400 absolute transition-all duration-500 ${dark ? "rotate-0 scale-100 opacity-100" : "-rotate-90 scale-0 opacity-0"}`} />
+          <input ref={fileInputRef} type="file" accept=".csv" onChange={handleImportCSV} className="hidden" />
+          <button onClick={() => fileInputRef.current?.click()} className="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-xs font-semibold flex items-center gap-1">
+            <Upload className="w-3.5 h-3.5" /> Impor CSV
           </button>
-          <button onClick={bukaFormTambah} className="flex items-center gap-1 bg-yellow-400 text-slate-950 font-bold text-xs px-3 py-2 rounded-lg"><Plus className="w-4 h-4" /> Unit</button>
-          <button onClick={async () => { await supabase.auth.signOut(); setUser(null); }} className="p-2 bg-rose-600/20 text-rose-300 rounded-lg"><LogOut className="w-4 h-4" /></button>
+          <button onClick={handleBackupCSV} className="px-2.5 py-1.5 rounded-lg bg-sky-600 text-xs font-semibold flex items-center gap-1">
+            <Download className="w-3.5 h-3.5" /> Backup CSV
+          </button>
+          <button onClick={() => setDarkMode(!darkMode)} className="p-2 rounded-lg bg-slate-800">
+            {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
+          </button>
+          <button onClick={() => supabase.auth.signOut()} className="p-2 rounded-lg bg-rose-600/80">
+            <LogOut className="w-4 h-4" />
+          </button>
         </div>
       </header>
 
-      <div className={`border-b overflow-x-auto flex gap-1 px-3 py-2 sticky top-[57px] z-10 ${dark ? "bg-slate-900 border-slate-800" : "bg-white border-slate-200"}`}>
-        {TABS.map(tab => (
-          <button key={tab} onClick={() => setActiveTab(tab)} className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition ${activeTab === tab ? "bg-yellow-400 text-slate-950" : dark ? "text-slate-300 hover:bg-slate-800" : "text-slate-600 hover:bg-slate-100"}`}>
-            {tab}
-          </button>
-        ))}
-      </div>
+      <main className="p-4 max-w-7xl mx-auto space-y-4">
+        <div className="flex flex-wrap gap-2">
+          {tabs.map((t) => (
+            <button
+              key={t.id}
+              onClick={() => setActiveTab(t.id)}
+              className={`px-3 py-1.5 rounded-full text-xs font-semibold ${
+                activeTab === t.id ? "bg-amber-500 text-slate-950" : "bg-slate-800 text-slate-300"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        {activeTab === "laporan" ? (
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-center gap-3 p-3 rounded-xl bg-slate-900 text-white">
+              <span className="text-sm font-bold text-amber-400">Filter Laporan:</span>
+              <select value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)} className="p-2 rounded bg-slate-800 text-sm">
+                {["01","02","03","04","05","06","07","08","09","10","11","12"].map((m) => (
+                  <option key={m} value={m}>Bulan {m}</option>
+                ))}
+              </select>
+              <select value={selectedYear} onChange={(e) => setSelectedYear(e.target.value)} className="p-2 rounded bg-slate-800 text-sm">
+                {["2025", "2026", "2027", "2028"].map((y) => (
+                  <option key={y} value={y}>{y}</option>
+                ))}
+              </select>
+            </div>
 
-      <main className="max-w-6xl mx-auto px-3 py-4 space-y-4">
-        {(activeTab === "Perputaran Modal" || activeTab === "Laporan Modal") ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-            <div className={`p-4 rounded-xl border ${dark ? "bg-slate-900 border-slate-800" : "bg-white border-slate-200"}`}><p className="text-xs text-slate-400">Modal Tertanam (Stok Ready &amp; Titipan)</p><p className="text-xl font-bold text-blue-500 mt-1">{rp(modalStok)}</p></div>
-            <div className={`p-4 rounded-xl border ${dark ? "bg-slate-900 border-slate-800" : "bg-white border-slate-200"}`}><p className="text-xs text-slate-400">Total Omzet Unit Terjual</p><p className="text-xl font-bold mt-1">{rp(totalOmzet)}</p></div>
-            <div className={`p-4 rounded-xl border ${dark ? "bg-slate-900 border-slate-800" : "bg-white border-slate-200"}`}><p className="text-xs text-slate-400">Total Laba Bersih</p><p className="text-xl font-bold text-emerald-500 mt-1">{rp(totalLaba)}</p></div>
-            <div className={`p-4 rounded-xl border ${dark ? "bg-slate-900 border-slate-800" : "bg-white border-slate-200"}`}><p className="text-xs text-slate-400">Sisa Piutang Pembeli</p><p className="text-xl font-bold text-amber-500 mt-1">{rp(totalPiutang)}</p></div>
-            <div className={`p-4 rounded-xl border ${dark ? "bg-slate-900 border-slate-800" : "bg-white border-slate-200"}`}><p className="text-xs text-slate-400">Sisa Utang Pembelian Unit</p><p className="text-xl font-bold text-rose-500 mt-1">{rp(totalUtangBeli)}</p></div>
-          </div>
-        ) : activeTab === "Pembiayaan" ? (
-          <div className="space-y-4">
-            <form onSubmit={handleSimpanBiaya} className={`p-4 rounded-xl border space-y-3 ${dark ? "bg-slate-900 border-slate-800" : "bg-white border-slate-200"}`}>
-              <h2 className="font-bold text-sm flex items-center gap-1.5 text-yellow-500"><Wrench className="w-4 h-4" /> Input Pembiayaan (Otomatis Ambil Unit Masuk Terakhir)</h2>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
-                <div>
-                  <label className="font-semibold">Ketik / Pilih No. Polisi *</label>
-                  <input list="list-plat" required value={platBiaya} onChange={e => setPlatBiaya(e.target.value)} placeholder="Contoh: AG 6366 PH" className={`w-full border rounded p-2 mt-1 uppercase ${dark ? "bg-slate-800 border-slate-700" : "bg-white border-slate-300"}`} />
-                  <datalist id="list-plat">{Array.from(new Set(motors.map(m => m.no_polisi).filter(Boolean))).map(p => <option key={p} value={p!} />)}</datalist>
-                </div>
-                <div className={`p-2 rounded border flex flex-col justify-center ${dark ? "bg-slate-800 border-slate-700" : "bg-slate-50 border-slate-200"}`}>
-                  {unitTerpilihBiaya ? (
-                    <>
-                      <span className="font-bold text-emerald-500">{unitTerpilihBiaya.nama_motor} ({unitTerpilihBiaya.warna} • {unitTerpilihBiaya.tahun})</span>
-                      <span className="text-[11px] text-slate-400">Masuk: {unitTerpilihBiaya.tanggal_masuk} • Status: {unitTerpilihBiaya.status}</span>
-                    </>
-                  ) : <span className="text-slate-400">Unit otomatis muncul saat plat nomor sesuai...</span>}
-                </div>
-                <div><label className="font-semibold">Tanggal Servis</label><input type="date" value={tglBiaya} onChange={e => setTglBiaya(e.target.value)} className={`w-full border rounded p-2 mt-1 ${dark ? "bg-slate-800 border-slate-700" : "bg-white border-slate-300"}`} /></div>
-                <div><label className="font-semibold">Nominal Biaya (Rp) *</label><input type="number" required value={nomBiaya} onChange={e => setNomBiaya(Number(e.target.value))} className={`w-full border rounded p-2 mt-1 ${dark ? "bg-slate-800 border-slate-700" : "bg-white border-slate-300"}`} /></div>
-                <div className="sm:col-span-2"><label className="font-semibold">Keterangan Perbaikan</label><input required value={ketBiaya} onChange={e => setKetBiaya(e.target.value)} placeholder="Contoh: Her, Cat cuci, Repair shock..." className={`w-full border rounded p-2 mt-1 ${dark ? "bg-slate-800 border-slate-700" : "bg-white border-slate-300"}`} /></div>
+            {[
+              { title: `1. MOTOR MASUK (${ymFilter}) — ${laporanMasuk.length} Unit`, list: laporanMasuk, hargaKey: "harga_beli" },
+              { title: `2. MOTOR KELUAR (${ymFilter}) — ${laporanKeluar.length} Unit`, list: laporanKeluar, hargaKey: "harga_jual" },
+              { title: `3. STOCK MOTOR AKTIF (Lintas Tahun) — ${laporanStock.length} Unit`, list: laporanStock, hargaKey: "harga_tawar" },
+            ].map((sec, idx) => (
+              <div key={idx} className="rounded-xl border border-slate-800 overflow-x-auto bg-slate-900/60 text-white">
+                <div className="p-3 font-bold text-amber-400 border-b border-slate-800">{sec.title}</div>
+                <table className="w-full text-xs text-left whitespace-nowrap">
+                  <thead className="bg-slate-800 text-slate-300">
+                    <tr>
+                      <th className="p-2">No</th><th className="p-2">Motor</th><th className="p-2">Plat</th>
+                      <th className="p-2">Tgl Masuk</th><th className="p-2">Tgl Keluar</th><th className="p-2">Status</th>
+                      <th className="p-2">Nominal</th><th className="p-2">Sisa Utang</th><th className="p-2">Sisa Piutang</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {sec.list.map((m, i) => (
+                      <tr key={m.id} className="border-t border-slate-800">
+                        <td className="p-2">{i + 1}</td>
+                        <td className="p-2 font-semibold">{m.nama_motor} ({m.warna} {m.tahun})</td>
+                        <td className="p-2 font-mono">{m.no_polisi}</td>
+                        <td className="p-2">{m.tanggal_masuk || "-"}</td>
+                        <td className="p-2">{m.tanggal_keluar || "-"}</td>
+                        <td className="p-2">{m.status}</td>
+                        <td className="p-2">{rp((m as any)[sec.hargaKey])}</td>
+                        <td className="p-2 text-rose-400">{rp(sisaUtang(m))}</td>
+                        <td className="p-2 text-amber-400">{rp(sisaPiutang(m))}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-              <button type="submit" disabled={saving || !unitTerpilihBiaya} className="bg-yellow-400 disabled:opacity-50 text-slate-950 font-bold text-xs px-4 py-2.5 rounded-lg">Simpan Pembiayaan</button>
+            ))}
+          </div>
+        ) : activeTab === "pembiayaan" ? (
+          <div className="space-y-4">
+            <form onSubmit={handleAddPembiayaan} className="grid grid-cols-1 md:grid-cols-5 gap-2 p-3 rounded-xl bg-slate-900 text-white">
+              <input placeholder="No. Polisi (misal AG 1234 XX)" value={biayaPlat} onChange={(e) => setBiayaPlat(e.target.value)} className="p-2 rounded bg-slate-800 text-sm uppercase" required />
+              <input type="date" value={biayaTanggal} onChange={(e) => setBiayaTanggal(e.target.value)} className="p-2 rounded bg-slate-800 text-sm" required />
+              <input type="number" placeholder="Nominal (Rp)" value={biayaNominal} onChange={(e) => setBiayaNominal(e.target.value)} className="p-2 rounded bg-slate-800 text-sm" required />
+              <input placeholder="Keterangan servis/pajak" value={biayaKet} onChange={(e) => setBiayaKet(e.target.value)} className="p-2 rounded bg-slate-800 text-sm" required />
+              <button className="p-2 rounded bg-amber-500 text-slate-950 font-bold text-sm">+ Simpan Biaya</button>
             </form>
-
-            <div className={`rounded-xl border overflow-x-auto ${dark ? "bg-slate-900 border-slate-800" : "bg-white border-slate-300"}`}>
-              <table className="w-full text-left border-collapse text-xs">
-                <thead><tr className="bg-slate-800 text-white uppercase"><th className="p-2.5">Hapus</th><th className="p-2.5">Tanggal</th><th className="p-2.5">No. Polisi</th><th className="p-2.5">Motor</th><th className="p-2.5">Nominal</th><th className="p-2.5">Keterangan</th></tr></thead>
-                <tbody className={`divide-y ${dark ? "divide-slate-800" : "divide-slate-200"}`}>
-                  {biayaList.map(b => (
-                    <tr key={b.id}><td className="p-2"><button onClick={() => handleHapusBiaya(b)} className="text-rose-500"><Trash2 className="w-3.5 h-3.5" /></button></td><td className="p-2">{b.tanggal}</td><td className="p-2 font-mono font-bold uppercase">{b.no_polisi}</td><td className="p-2 uppercase">{b.motor?.nama_motor || "-"}</td><td className="p-2 font-bold text-amber-500">{rp(b.nominal)}</td><td className="p-2">{b.keterangan}</td></tr>
+            <div className="rounded-xl border border-slate-800 overflow-x-auto bg-slate-900/60 text-white">
+              <table className="w-full text-xs text-left whitespace-nowrap">
+                <thead className="bg-slate-800">
+                  <tr><th className="p-2">Tanggal</th><th className="p-2">No. Polisi</th><th className="p-2">Nominal</th><th className="p-2">Keterangan</th></tr>
+                </thead>
+                <tbody>
+                  {pembiayaanList.map((p) => (
+                    <tr key={p.id} className="border-t border-slate-800">
+                      <td className="p-2">{p.tanggal}</td><td className="p-2 font-mono">{p.no_polisi}</td>
+                      <td className="p-2">{rp(p.nominal)}</td><td className="p-2">{p.keterangan}</td>
+                    </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           </div>
         ) : (
-          <div className={`rounded-xl border overflow-hidden shadow-sm ${dark ? "bg-slate-900 border-slate-800" : "bg-white border-slate-300"}`}>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="bg-slate-800 text-white uppercase">
-                    <th className="p-2.5">Aksi</th><th className="p-2.5">Status</th><th className="p-2.5 min-w-[140px]">Motor / Plat</th>
-                    <th className="p-2.5 min-w-[100px]">Tgl Masuk</th><th className="p-2.5 min-w-[110px]">Beli Dari</th>
-                    <th className="p-2.5 min-w-[105px]">Harga Beli</th><th className="p-2.5 min-w-[100px]">Pembiayaan</th>
-                    <th className="p-2.5 min-w-[105px]">Harga Jadi</th><th className="p-2.5 min-w-[105px]">Harga Tawar</th>
-                    <th className="p-2.5 min-w-[110px]">Pembeli</th><th className="p-2.5 min-w-[105px]">Harga Jual</th>
-                    <th className="p-2.5 min-w-[105px]">Sisa Piutang</th><th className="p-2.5 min-w-[105px]">Laba Bersih</th><th className="p-2.5">Lama</th>
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="relative flex-1 min-w-[200px]">
+                <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
+                <input
+                  placeholder="Cari motor, plat nomor, penjual, atau pembeli..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-900 text-white border border-slate-800 text-sm"
+                />
+              </div>
+              <button
+                onClick={() => { setEditingId(null); setFormData(emptyForm); setShowModal(true); }}
+                className="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-sm flex items-center gap-1"
+              >
+                <Plus className="w-4 h-4" /> Tambah Unit
+              </button>
+            </div>
+
+            {activeTab === "ringkasan" && (
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-white">
+                <div className="p-3 rounded-xl bg-slate-900 border border-slate-800">
+                  <div className="text-xs text-slate-400">Total Sisa Utang Beli</div>
+                  <div className="text-base font-bold text-rose-400">{rp(motors.reduce((a, m) => a + sisaUtang(m), 0))}</div>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-900 border border-slate-800">
+                  <div className="text-xs text-slate-400">Total Sisa Piutang Jual</div>
+                  <div className="text-base font-bold text-amber-400">{rp(motors.reduce((a, m) => a + sisaPiutang(m), 0))}</div>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-900 border border-slate-800">
+                  <div className="text-xs text-slate-400">Total Pembiayaan</div>
+                  <div className="text-base font-bold text-sky-400">{rp(motors.reduce((a, m) => a + (Number(m.pembiayaan) || 0), 0))}</div>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-900 border border-slate-800">
+                  <div className="text-xs text-slate-400">Stok Ready + Titipan</div>
+                  <div className="text-base font-bold text-emerald-400">{laporanStock.length} Unit</div>
+                </div>
+              </div>
+            )}
+
+            <div className="rounded-xl border border-slate-800 overflow-x-auto bg-slate-900/60 text-white">
+              <table className="w-full text-xs text-left whitespace-nowrap">
+                <thead className="bg-slate-800 text-slate-300">
+                  <tr>
+                    <th className="p-2">Aksi</th><th className="p-2">Status</th><th className="p-2">Motor</th>
+                    <th className="p-2">Warna/Thn</th><th className="p-2">No. Polisi</th><th className="p-2">Lama</th>
+                    <th className="p-2">Harga Tawar</th><th className="p-2">Tgl Masuk</th><th className="p-2">Beli Dari</th>
+                    <th className="p-2">Alamat Penjual</th><th className="p-2">Harga Beli</th><th className="p-2">Bayar Beli</th>
+                    <th className="p-2">Sisa Utang</th><th className="p-2">Pembiayaan</th><th className="p-2">Tgl Keluar</th>
+                    <th className="p-2">Jual Ke</th><th className="p-2">Alamat Pembeli</th><th className="p-2">No HP Pembeli</th>
+                    <th className="p-2">Harga Jual</th><th className="p-2">Jumlah Bayar</th><th className="p-2">Sisa Piutang</th>
                   </tr>
                 </thead>
-                <tbody className={`divide-y ${dark ? "divide-slate-800" : "divide-slate-200"}`}>
+                <tbody>
                   {loadingData ? (
-                    <tr><td colSpan={14} className="p-8 text-center">Memuat data...</td></tr>
-                  ) : listFilter.map(m => {
-                    const jadi = (m.harga_beli || 0) + (m.pembiayaan || 0);
-                    const laba = m.status === "Terjual" ? (m.harga_jual || 0) - jadi : 0;
-                    const piutang = m.status === "Terjual" ? Math.max(0, (m.harga_jual || 0) - (m.jumlah_bayar || 0)) : 0;
-                    return (
-                      <tr key={m.id} className={dark ? "hover:bg-slate-800/60" : "hover:bg-slate-50"}>
-                        <td className="p-2 flex gap-1.5">
-                          <button onClick={() => bukaFormEdit(m)} className="p-1.5 bg-blue-500/10 text-blue-500 rounded"><Pencil className="w-3.5 h-3.5" /></button>
-                          <button onClick={() => handleHapusMotor(m.id, m.nama_motor)} className="p-1.5 bg-rose-500/10 text-rose-500 rounded"><Trash2 className="w-3.5 h-3.5" /></button>
-                        </td>
-                        <td className="p-2 font-bold">{m.status}</td>
-                        <td className="p-2"><div className="font-bold uppercase">{m.nama_motor}</div><div className="text-slate-400">{m.no_polisi} • {m.warna} • {m.tahun}</div></td>
-                        <td className="p-2">{m.tanggal_masuk || "-"}</td>
-                        <td className="p-2">{m.beli_dari || "-"}</td>
-                        <td className="p-2">{rp(m.harga_beli)}</td>
-                        <td className="p-2">{rp(m.pembiayaan)}</td>
-                        <td className="p-2 font-semibold">{rp(jadi)}</td>
-                        <td className="p-2 text-blue-500 font-semibold">{rp(m.harga_tawar)}</td>
-                        <td className="p-2">{m.jual_ke || "-"}</td>
-                        <td className="p-2 font-semibold">{rp(m.harga_jual)}</td>
-                        <td className="p-2 font-bold text-amber-500">{piutang > 0 ? rp(piutang) : "-"}</td>
-                        <td className={`p-2 font-bold ${laba >= 0 ? "text-emerald-500" : "text-rose-500"}`}>{m.status === "Terjual" ? rp(laba) : "-"}</td>
-                        <td className="p-2">{hitungHari(m.tanggal_masuk, m.tanggal_keluar)}</td>
-                      </tr>
-                    );
-                  })}
+                    <tr><td colSpan={21} className="p-4 text-center">Memuat data...</td></tr>
+                  ) : filteredMotors.map((m) => (
+                    <tr key={m.id} className="border-t border-slate-800 hover:bg-slate-800/40">
+                      <td className="p-2 flex gap-1">
+                        <button onClick={() => { setEditingId(m.id); setFormData({ ...emptyForm, ...m }); setShowModal(true); }} className="p-1 bg-sky-600 rounded"><Edit2 className="w-3 h-3" /></button>
+                        <button onClick={() => handleDeleteMotor(m.id)} className="p-1 bg-rose-600 rounded"><Trash2 className="w-3 h-3" /></button>
+                      </td>
+                      <td className="p-2 font-bold">{m.status}</td>
+                      <td className="p-2 font-semibold">{m.nama_motor}</td>
+                      <td className="p-2">{m.warna} / {m.tahun}</td>
+                      <td className="p-2 font-mono">{m.no_polisi}</td>
+                      <td className="p-2">{calcLama(m.tanggal_masuk, m.status === "Terjual" ? m.tanggal_keluar : undefined)} hr</td>
+                      <td className="p-2">{rp(m.harga_tawar)}</td>
+                      <td className="p-2">{m.tanggal_masuk || "-"}</td>
+                      <td className="p-2">{m.beli_dari || "-"}</td>
+                      <td className="p-2">{m.alamat_penjual || "-"}</td>
+                      <td className="p-2">{rp(m.harga_beli)}</td>
+                      <td className="p-2">{rp(m.nominal_pembelian)}</td>
+                      <td className="p-2 text-rose-400 font-semibold">{rp(sisaUtang(m))}</td>
+                      <td className="p-2 text-sky-400">{rp(m.pembiayaan)}</td>
+                      <td className="p-2">{m.tanggal_keluar || "-"}</td>
+                      <td className="p-2">{m.jual_ke || "-"}</td>
+                      <td className="p-2">{m.alamat_pembeli || "-"}</td>
+                      <td className="p-2">{m.no_hp_pembeli || "-"}</td>
+                      <td className="p-2">{rp(m.harga_jual)}</td>
+                      <td className="p-2">{rp(m.jumlah_bayar)}</td>
+                      <td className="p-2 text-amber-400 font-semibold">{rp(sisaPiutang(m))}</td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
             </div>
           </div>
         )}
       </main>
-
-      {showForm && (
-        <div className="fixed inset-0 bg-black/60 z-30 flex items-center justify-center p-3 overflow-y-auto">
-          <form onSubmit={handleSimpanMotor} className={`w-full max-w-lg rounded-2xl p-4 space-y-3 max-h-[90vh] overflow-y-auto ${dark ? "bg-slate-900 text-white border border-slate-700" : "bg-white text-slate-900"}`}>
-            <div className="flex justify-between items-center border-b border-slate-700 pb-2">
-              <h2 className="font-bold text-base">{editId ? "Edit Data Motor" : "Tambah Unit Motor"}</h2>
-              <button type="button" onClick={() => setShowForm(false)}><X className="w-5 h-5" /></button>
+      {showModal && (
+        <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-3 overflow-y-auto">
+          <form onSubmit={handleSaveMotor} className="bg-slate-900 text-white border border-slate-700 rounded-2xl p-4 w-full max-w-2xl max-h-[90vh] overflow-y-auto space-y-3 text-xs">
+            <div className="font-bold text-base text-amber-400">{editingId ? "Edit Data Motor" : "Tambah Unit Baru"}</div>
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
+              <label>Status<select value={formData.status} onChange={(e) => setFormData({ ...formData, status: e.target.value as any })} className="w-full p-2 rounded bg-slate-800 mt-1"><option>Ready</option><option>Titipan</option><option>Terjual</option></select></label>
+              <label>Nama Motor<input value={formData.nama_motor} onChange={(e) => setFormData({ ...formData, nama_motor: e.target.value })} className="w-full p-2 rounded bg-slate-800 mt-1" required /></label>
+              <label>Warna<input value={formData.warna} onChange={(e) => setFormData({ ...formData, warna: e.target.value })} className="w-full p-2 rounded bg-slate-800 mt-1" /></label>
+              <label>Tahun<input value={formData.tahun} onChange={(e) => setFormData({ ...formData, tahun: e.target.value })} className="w-full p-2 rounded bg-slate-800 mt-1" /></label>
+              <label>No. Polisi<input value={formData.no_polisi} onChange={(e) => setFormData({ ...formData, no_polisi: e.target.value })} className="w-full p-2 rounded bg-slate-800 mt-1 uppercase" required /></label>
+              <label>Harga Tawar<input type="number" value={formData.harga_tawar} onChange={(e) => setFormData({ ...formData, harga_tawar: Number(e.target.value) })} className="w-full p-2 rounded bg-slate-800 mt-1" /></label>
+              <label>Tgl Masuk<input type="date" value={formData.tanggal_masuk} onChange={(e) => setFormData({ ...formData, tanggal_masuk: e.target.value })} className="w-full p-2 rounded bg-slate-800 mt-1" /></label>
+              <label>Beli Dari<input value={formData.beli_dari} onChange={(e) => setFormData({ ...formData, beli_dari: e.target.value })} className="w-full p-2 rounded bg-slate-800 mt-1" /></label>
+              <label>Alamat Penjual<input value={formData.alamat_penjual} onChange={(e) => setFormData({ ...formData, alamat_penjual: e.target.value })} className="w-full p-2 rounded bg-slate-800 mt-1" /></label>
+              <label>Harga Beli<input type="number" value={formData.harga_beli} onChange={(e) => setFormData({ ...formData, harga_beli: Number(e.target.value) })} className="w-full p-2 rounded bg-slate-800 mt-1" /></label>
+              <label>Nominal Pembelian<input type="number" value={formData.nominal_pembelian} onChange={(e) => setFormData({ ...formData, nominal_pembelian: Number(e.target.value) })} className="w-full p-2 rounded bg-slate-800 mt-1" /></label>
+              <label>Pembiayaan<input type="number" value={formData.pembiayaan} onChange={(e) => setFormData({ ...formData, pembiayaan: Number(e.target.value) })} className="w-full p-2 rounded bg-slate-800 mt-1" /></label>
+              <label>Tgl Keluar<input type="date" value={formData.tanggal_keluar} onChange={(e) => setFormData({ ...formData, tanggal_keluar: e.target.value })} className="w-full p-2 rounded bg-slate-800 mt-1" /></label>
+              <label>Jual Ke<input value={formData.jual_ke} onChange={(e) => setFormData({ ...formData, jual_ke: e.target.value })} className="w-full p-2 rounded bg-slate-800 mt-1" /></label>
+              <label>Alamat Pembeli<input value={formData.alamat_pembeli} onChange={(e) => setFormData({ ...formData, alamat_pembeli: e.target.value })} className="w-full p-2 rounded bg-slate-800 mt-1" /></label>
+              <label>No HP Pembeli<input value={formData.no_hp_pembeli} onChange={(e) => setFormData({ ...formData, no_hp_pembeli: e.target.value })} className="w-full p-2 rounded bg-slate-800 mt-1" /></label>
+              <label>Harga Jual<input type="number" value={formData.harga_jual} onChange={(e) => setFormData({ ...formData, harga_jual: Number(e.target.value) })} className="w-full p-2 rounded bg-slate-800 mt-1" /></label>
+              <label>Jumlah Bayar<input type="number" value={formData.jumlah_bayar} onChange={(e) => setFormData({ ...formData, jumlah_bayar: Number(e.target.value) })} className="w-full p-2 rounded bg-slate-800 mt-1" /></label>
             </div>
-            <div className="grid grid-cols-2 gap-2.5 text-xs">
-              <div className="col-span-2"><label className="font-semibold">Nama / Tipe Motor *</label><input required value={form.nama_motor} onChange={e => setForm({...form, nama_motor: e.target.value})} className="w-full border rounded p-2 mt-0.5 text-slate-900" /></div>
-              <div><label className="font-semibold">Warna</label><input value={form.warna} onChange={e => setForm({...form, warna: e.target.value})} className="w-full border rounded p-2 mt-0.5 text-slate-900" /></div>
-              <div><label className="font-semibold">Tahun</label><input type="number" value={form.tahun} onChange={e => setForm({...form, tahun: Number(e.target.value)})} className="w-full border rounded p-2 mt-0.5 text-slate-900" /></div>
-              <div><label className="font-semibold">No. Polisi</label><input value={form.no_polisi} onChange={e => setForm({...form, no_polisi: e.target.value})} className="w-full border rounded p-2 mt-0.5 text-slate-900 uppercase" /></div>
-              <div><label className="font-semibold">Status Unit</label><select value={form.status} onChange={e => setForm({...form, status: e.target.value as any})} className="w-full border rounded p-2 mt-0.5 bg-white text-slate-900"><option value="Ready">Ready</option><option value="Titipan">Titipan</option><option value="Terjual">Terjual</option></select></div>
-              <div className="col-span-2"><label className="font-semibold text-emerald-500">Harga Tawar (Tampil di Katalog Publik)</label><input type="number" value={form.harga_tawar} onChange={e => setForm({...form, harga_tawar: Number(e.target.value)})} className="w-full border rounded p-2 mt-0.5 text-slate-900" /></div>
-              <div className="col-span-2 border-t border-slate-700 pt-2 font-bold">Data Pembelian &amp; Modal</div>
-              <div><label>Tanggal Masuk</label><input type="date" value={form.tanggal_masuk} onChange={e => setForm({...form, tanggal_masuk: e.target.value})} className="w-full border rounded p-2 mt-0.5 text-slate-900" /></div>
-              <div><label>Beli Dari</label><input value={form.beli_dari} onChange={e => setForm({...form, beli_dari: e.target.value})} className="w-full border rounded p-2 mt-0.5 text-slate-900" /></div>
-              <div><label>Harga Beli</label><input type="number" value={form.harga_beli} onChange={e => setForm({...form, harga_beli: Number(e.target.value)})} className="w-full border rounded p-2 mt-0.5 text-slate-900" /></div>
-              <div><label>Sudah Dibayar ke Penjual</label><input type="number" value={form.nominal_pembelian} onChange={e => setForm({...form, nominal_pembelian: Number(e.target.value)})} className="w-full border rounded p-2 mt-0.5 text-slate-900" /></div>
-              <div className="col-span-2 border-t border-slate-700 pt-2 font-bold">Data Penjualan (Isi Jika Terjual / DP)</div>
-              <div><label>Tanggal Keluar</label><input type="date" value={form.tanggal_keluar} onChange={e => setForm({...form, tanggal_keluar: e.target.value})} className="w-full border rounded p-2 mt-0.5 text-slate-900" /></div>
-              <div><label>Jual Ke (Pembeli)</label><input value={form.jual_ke} onChange={e => setForm({...form, jual_ke: e.target.value})} className="w-full border rounded p-2 mt-0.5 text-slate-900" /></div>
-              <div><label>Harga Jual (Deal)</label><input type="number" value={form.harga_jual} onChange={e => setForm({...form, harga_jual: Number(e.target.value)})} className="w-full border rounded p-2 mt-0.5 text-slate-900" /></div>
-              <div><label>Jumlah Bayar / DP</label><input type="number" value={form.jumlah_bayar} onChange={e => setForm({...form, jumlah_bayar: Number(e.target.value)})} className="w-full border rounded p-2 mt-0.5 text-slate-900" /></div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setShowModal(false)} className="px-4 py-2 rounded bg-slate-700">Batal</button>
+              <button type="submit" className="px-4 py-2 rounded bg-amber-500 text-slate-950 font-bold">Simpan Data</button>
             </div>
-            <button type="submit" disabled={saving} className="w-full bg-yellow-400 text-slate-950 font-bold py-2.5 rounded-lg flex items-center justify-center gap-2 text-sm"><Save className="w-4 h-4" /> {saving ? "Menyimpan..." : "Simpan Data Motor"}</button>
           </form>
         </div>
       )}
