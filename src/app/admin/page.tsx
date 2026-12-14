@@ -363,6 +363,8 @@ export default function AdminPage() {
   const sisaPiutang = (m: Motor) =>
     m.status === "Terjual" ? Math.max(0, (Number(m.harga_jual) || 0) - (Number(m.jumlah_bayar) || 0)) : 0;
 
+    const ymFilter = `${selectedYear}-${selectedMonth}`;
+
   const filteredMotors = useMemo(() => {
     const q = searchQuery.toLowerCase();
     return motors.filter((m) => {
@@ -376,14 +378,14 @@ export default function AdminPage() {
       if (activeTab === "ready") return m.status === "Ready";
       if (activeTab === "titipan") return m.status === "Titipan";
       if (activeTab === "terjual") return m.status === "Terjual";
+      if (activeTab === "masuk") return (m.tanggal_masuk || "").startsWith(ymFilter);
       if (activeTab === "utang") return sisaUtang(m) > 0;
       if (activeTab === "piutang") return sisaPiutang(m) > 0;
       if (activeTab === "lama") return m.status !== "Terjual" && calcLama(m.tanggal_masuk) >= 30;
       return true;
     });
-  }, [motors, searchQuery, activeTab]);
+  }, [motors, searchQuery, activeTab, ymFilter]);
 
-  const ymFilter = `${selectedYear}-${selectedMonth}`;
   const laporanMasuk = useMemo(
     () => motors.filter((m) => (m.tanggal_masuk || "").startsWith(ymFilter)),
     [motors, ymFilter]
@@ -414,13 +416,14 @@ export default function AdminPage() {
 
   const tabs = [
     { id: "semua", label: `Semua (${motors.length})` },
+        { id: "masuk", label: "Unit Masuk" },
+{ id: "terjual", label: "Terjual" },
     { id: "ready", label: "Ready" },
-    { id: "titipan", label: "Titipan" },
-    { id: "terjual", label: "Terjual" },
     { id: "utang", label: "Utang Beli" },
     { id: "piutang", label: "Piutang Jual" },
     { id: "lama", label: "Stok >30hr" },
     { id: "pembiayaan", label: "Pembiayaan" },
+    { id: "titipan", label: "Titipan" },
     { id: "laporan", label: "Laporan Bulanan" },
     { id: "ringkasan", label: "Ringkasan" },
   ];
