@@ -434,11 +434,7 @@ export default function AdminPage() {
           <button onClick={() => fileInputRef.current?.click()} className="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-xs font-semibold flex items-center gap-1">
             <Upload className="w-3.5 h-3.5" /> Impor CSV
           </button>
-                    <button onClick={handleResetAll} className="px-2.5 py-1.5 rounded-lg bg-rose-700 text-xs font-semibold">
-            Reset Data
-          </button>
-
-          <button onClick={handleBackupCSV} className="px-2.5 py-1.5 rounded-lg bg-sky-600 text-xs font-semibold flex items-center gap-1">
+                              <button onClick={handleBackupCSV} className="px-2.5 py-1.5 rounded-lg bg-sky-600 text-xs font-semibold flex items-center gap-1">
             <Download className="w-3.5 h-3.5" /> Backup CSV
           </button>
                     <button onClick={handleResetAll} className="px-2.5 py-1.5 rounded-lg bg-rose-700 text-xs font-semibold">
