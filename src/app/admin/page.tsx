@@ -195,8 +195,7 @@ export default function AdminPage() {
     a.download = `backup_sanjaya_motor_${new Date().toISOString().slice(0, 10)}.csv`;
     a.click();
   };
-
-    const handleImportCSV = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleImportCSV = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
@@ -234,6 +233,7 @@ export default function AdminPage() {
         }
         return "";
       };
+
       const headers = parseCSVLine(lines[0]).map((h) => h.toLowerCase());
       const records = lines.slice(1).map((line) => {
         const cols = parseCSVLine(line);
@@ -293,9 +293,6 @@ export default function AdminPage() {
     };
     reader.readAsText(file);
   };
-
-    reader.readAsText(file);
-  };
   const rp = (n: number) => "Rp " + (Number(n) || 0).toLocaleString("id-ID");
 
   const calcLama = (masuk?: string, keluar?: string) => {
@@ -305,6 +302,8 @@ export default function AdminPage() {
     return Math.max(0, Math.floor((end - start) / (1000 * 60 * 60 * 24)));
   };
 
+  const hargaJadi = (m: Motor) => (Number(m.harga_beli) || 0) + (Number(m.pembiayaan) || 0);
+  const labaBersih = (m: Motor) => (Number(m.harga_jual) || 0) - hargaJadi(m);
   const sisaUtang = (m: Motor) => Math.max(0, (Number(m.harga_beli) || 0) - (Number(m.nominal_pembelian) || 0));
   const sisaPiutang = (m: Motor) =>
     m.status === "Terjual" ? Math.max(0, (Number(m.harga_jual) || 0) - (Number(m.jumlah_bayar) || 0)) : 0;
@@ -422,39 +421,69 @@ export default function AdminPage() {
               </select>
             </div>
 
-            {[
-              { title: `1. MOTOR MASUK (${ymFilter}) — ${laporanMasuk.length} Unit`, list: laporanMasuk, hargaKey: "harga_beli" },
-              { title: `2. MOTOR KELUAR (${ymFilter}) — ${laporanKeluar.length} Unit`, list: laporanKeluar, hargaKey: "harga_jual" },
-              { title: `3. STOCK MOTOR AKTIF (Lintas Tahun) — ${laporanStock.length} Unit`, list: laporanStock, hargaKey: "harga_tawar" },
-            ].map((sec, idx) => (
-              <div key={idx} className="rounded-xl border border-slate-800 overflow-x-auto bg-slate-900/60 text-white">
-                <div className="p-3 font-bold text-amber-400 border-b border-slate-800">{sec.title}</div>
-                <table className="w-full text-xs text-left whitespace-nowrap">
-                  <thead className="bg-slate-800 text-slate-300">
-                    <tr>
-                      <th className="p-2">No</th><th className="p-2">Motor</th><th className="p-2">Plat</th>
-                      <th className="p-2">Tgl Masuk</th><th className="p-2">Tgl Keluar</th><th className="p-2">Status</th>
-                      <th className="p-2">Nominal</th><th className="p-2">Sisa Utang</th><th className="p-2">Sisa Piutang</th>
+            <div className="rounded-xl border border-slate-800 overflow-x-auto bg-slate-900/60 text-white">
+              <div className="p-3 font-bold text-amber-400 border-b border-slate-800">1. MOTOR MASUK ({ymFilter}) — {laporanMasuk.length} Unit</div>
+              <table className="w-full text-xs text-left whitespace-nowrap">
+                <thead className="bg-slate-800 text-slate-300">
+                  <tr><th className="p-2">No</th><th className="p-2">Motor</th><th className="p-2">Warna</th><th className="p-2">Thn</th><th className="p-2">Plat</th><th className="p-2">Tgl Masuk</th><th className="p-2">Beli Dari</th><th className="p-2">Alamat</th><th className="p-2">Harga Beli</th></tr>
+                </thead>
+                <tbody>
+                  {laporanMasuk.map((m, i) => (
+                    <tr key={m.id} className="border-t border-slate-800">
+                      <td className="p-2">{i + 1}</td><td className="p-2 font-semibold">{m.nama_motor}</td><td className="p-2">{m.warna}</td><td className="p-2">{m.tahun}</td><td className="p-2 font-mono">{m.no_polisi}</td><td className="p-2">{m.tanggal_masuk}</td><td className="p-2">{m.beli_dari}</td><td className="p-2">{m.alamat_penjual}</td><td className="p-2">{rp(m.harga_beli)}</td>
                     </tr>
-                  </thead>
-                  <tbody>
-                    {sec.list.map((m, i) => (
-                      <tr key={m.id} className="border-t border-slate-800">
-                        <td className="p-2">{i + 1}</td>
-                        <td className="p-2 font-semibold">{m.nama_motor} ({m.warna} {m.tahun})</td>
-                        <td className="p-2 font-mono">{m.no_polisi}</td>
-                        <td className="p-2">{m.tanggal_masuk || "-"}</td>
-                        <td className="p-2">{m.tanggal_keluar || "-"}</td>
-                        <td className="p-2">{m.status}</td>
-                        <td className="p-2">{rp((m as any)[sec.hargaKey])}</td>
-                        <td className="p-2 text-rose-400">{rp(sisaUtang(m))}</td>
-                        <td className="p-2 text-amber-400">{rp(sisaPiutang(m))}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ))}
+                  ))}
+                  <tr className="border-t-2 border-amber-500/50 bg-slate-800/80 font-bold text-amber-400">
+                    <td colSpan={8} className="p-2 text-right">TOTAL MOTOR MASUK</td>
+                    <td className="p-2">{rp(laporanMasuk.reduce((a, m) => a + (Number(m.harga_beli) || 0), 0))}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div className="rounded-xl border border-slate-800 overflow-x-auto bg-slate-900/60 text-white">
+              <div className="p-3 font-bold text-emerald-400 border-b border-slate-800">2. MOTOR KELUAR ({ymFilter}) — {laporanKeluar.length} Unit</div>
+              <table className="w-full text-xs text-left whitespace-nowrap">
+                <thead className="bg-slate-800 text-slate-300">
+                  <tr><th className="p-2">No</th><th className="p-2">Motor</th><th className="p-2">Plat</th><th className="p-2">Tgl Keluar</th><th className="p-2">Jual Kepada</th><th className="p-2">Alamat</th><th className="p-2">Harga Jual</th><th className="p-2">Harga Jadi</th><th className="p-2">Laba</th></tr>
+                </thead>
+                <tbody>
+                  {laporanKeluar.map((m, i) => (
+                    <tr key={m.id} className="border-t border-slate-800">
+                      <td className="p-2">{i + 1}</td><td className="p-2 font-semibold">{m.nama_motor}</td><td className="p-2 font-mono">{m.no_polisi}</td><td className="p-2">{m.tanggal_keluar}</td><td className="p-2">{m.jual_ke}</td><td className="p-2">{m.alamat_pembeli}</td><td className="p-2">{rp(m.harga_jual)}</td><td className="p-2">{rp(hargaJadi(m))}</td><td className="p-2 text-emerald-400 font-semibold">{rp(labaBersih(m))}</td>
+                    </tr>
+                  ))}
+                  <tr className="border-t-2 border-emerald-500/50 bg-slate-800/80 font-bold text-emerald-400">
+                    <td colSpan={6} className="p-2 text-right">TOTAL MOTOR KELUAR</td>
+                    <td className="p-2">{rp(laporanKeluar.reduce((a, m) => a + (Number(m.harga_jual) || 0), 0))}</td>
+                    <td className="p-2">{rp(laporanKeluar.reduce((a, m) => a + hargaJadi(m), 0))}</td>
+                    <td className="p-2">{rp(laporanKeluar.reduce((a, m) => a + labaBersih(m), 0))}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div className="rounded-xl border border-slate-800 overflow-x-auto bg-slate-900/60 text-white">
+              <div className="p-3 font-bold text-sky-400 border-b border-slate-800">3. STOCK MOTOR AKTIF (Lintas Tahun) — {laporanStock.length} Unit</div>
+              <table className="w-full text-xs text-left whitespace-nowrap">
+                <thead className="bg-slate-800 text-slate-300">
+                  <tr><th className="p-2">No</th><th className="p-2">Motor</th><th className="p-2">Plat</th><th className="p-2">Tgl Masuk</th><th className="p-2">Status</th><th className="p-2">Harga Beli</th><th className="p-2">Pembiayaan</th><th className="p-2">Harga Jadi</th></tr>
+                </thead>
+                <tbody>
+                  {laporanStock.map((m, i) => (
+                    <tr key={m.id} className="border-t border-slate-800">
+                      <td className="p-2">{i + 1}</td><td className="p-2 font-semibold">{m.nama_motor} ({m.warna} {m.tahun})</td><td className="p-2 font-mono">{m.no_polisi}</td><td className="p-2">{m.tanggal_masuk}</td><td className="p-2">{m.status}</td><td className="p-2">{rp(m.harga_beli)}</td><td className="p-2">{rp(m.pembiayaan)}</td><td className="p-2 text-sky-400 font-semibold">{rp(hargaJadi(m))}</td>
+                    </tr>
+                  ))}
+                  <tr className="border-t-2 border-sky-500/50 bg-slate-800/80 font-bold text-sky-400">
+                    <td colSpan={5} className="p-2 text-right">TOTAL MODAL STOCK AKTIF</td>
+                    <td className="p-2">{rp(laporanStock.reduce((a, m) => a + (Number(m.harga_beli) || 0), 0))}</td>
+                    <td className="p-2">{rp(laporanStock.reduce((a, m) => a + (Number(m.pembiayaan) || 0), 0))}</td>
+                    <td className="p-2">{rp(laporanStock.reduce((a, m) => a + hargaJadi(m), 0))}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
         ) : activeTab === "pembiayaan" ? (
           <div className="space-y-4">
@@ -500,27 +529,6 @@ export default function AdminPage() {
                 <Plus className="w-4 h-4" /> Tambah Unit
               </button>
             </div>
-
-            {activeTab === "ringkasan" && (
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-white">
-                <div className="p-3 rounded-xl bg-slate-900 border border-slate-800">
-                  <div className="text-xs text-slate-400">Total Sisa Utang Beli</div>
-                  <div className="text-base font-bold text-rose-400">{rp(motors.reduce((a, m) => a + sisaUtang(m), 0))}</div>
-                </div>
-                <div className="p-3 rounded-xl bg-slate-900 border border-slate-800">
-                  <div className="text-xs text-slate-400">Total Sisa Piutang Jual</div>
-                  <div className="text-base font-bold text-amber-400">{rp(motors.reduce((a, m) => a + sisaPiutang(m), 0))}</div>
-                </div>
-                <div className="p-3 rounded-xl bg-slate-900 border border-slate-800">
-                  <div className="text-xs text-slate-400">Total Pembiayaan</div>
-                  <div className="text-base font-bold text-sky-400">{rp(motors.reduce((a, m) => a + (Number(m.pembiayaan) || 0), 0))}</div>
-                </div>
-                <div className="p-3 rounded-xl bg-slate-900 border border-slate-800">
-                  <div className="text-xs text-slate-400">Stok Ready + Titipan</div>
-                  <div className="text-base font-bold text-emerald-400">{laporanStock.length} Unit</div>
-                </div>
-              </div>
-            )}
 
             <div className="rounded-xl border border-slate-800 overflow-x-auto bg-slate-900/60 text-white">
               <table className="w-full text-xs text-left whitespace-nowrap">
@@ -572,6 +580,7 @@ export default function AdminPage() {
           </div>
         )}
       </main>
+
       {showModal && (
         <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-3 overflow-y-auto">
           <form onSubmit={handleSaveMotor} className="bg-slate-900 text-white border border-slate-700 rounded-2xl p-4 w-full max-w-2xl max-h-[90vh] overflow-y-auto space-y-3 text-xs">
