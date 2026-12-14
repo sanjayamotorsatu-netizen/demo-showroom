@@ -136,7 +136,12 @@ export default function AdminPage() {
 
   const handleSaveMotor = async (e: React.FormEvent) => {
     e.preventDefault();
-    const payload = { ...formData, no_polisi: formData.no_polisi.toUpperCase().trim() };
+     const payload = {
+   ...formData,
+   no_polisi: formData.no_polisi.toUpperCase().trim(),
+   tanggal_masuk: formData.tanggal_masuk || null,
+   tanggal_keluar: formData.tanggal_keluar || null,
+ };
     if (editingId) {
       const { error } = await supabase.from("motor").update(payload).eq("id", editingId);
       if (error) return alert("Gagal update: " + error.message);
@@ -224,15 +229,15 @@ export default function AdminPage() {
         return neg ? -num : num;
       };
 
-      const parseTgl = (v?: string) => {
-        if (!v) return "";
-        if (/^\d{4}-\d{2}-\d{2}$/.test(v.trim())) return v.trim();
-        const p = v.trim().split(/[-/]/);
-        if (p.length === 3 && p[2].length === 4) {
-          return `${p[2]}-${p[1].padStart(2, "0")}-${p[0].padStart(2, "0")}`;
-        }
-        return "";
-      };
+         const parseTgl = (v?: string) => {
+     if (!v) return null;
+     if (/^\d{4}-\d{2}-\d{2}$/.test(v.trim())) return v.trim();
+     const p = v.trim().split(/[-/]/);
+     if (p.length === 3 && p[2].length === 4) {
+       return `${p[2]}-${p[1].padStart(2, "0")}-${p[0].padStart(2, "0")}`;
+     }
+     return null;
+   };
 
       const headers = parseCSVLine(lines[0]).map((h) => h.toLowerCase());
       const records = lines.slice(1).map((line) => {
