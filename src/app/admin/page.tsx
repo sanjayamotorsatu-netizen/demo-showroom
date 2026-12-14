@@ -156,6 +156,14 @@ export default function AdminPage() {
   };
 
   const handleDeleteMotor = async (id: string) => {
+    const handleResetAll = async () => {
+  if (!confirm("Hapus SEMUA data motor & pembiayaan untuk impor ulang bersih?")) return;
+  await supabase.from("pembiayaan").delete().neq("id", "00000000-0000-0000-0000-000000000000");
+  await supabase.from("motor").delete().neq("id", "00000000-0000-0000-0000-000000000000");
+  alert("Database bersih! Silakan klik Impor CSV.");
+  fetchAllData();
+};
+
     if (!confirm("Yakin hapus data unit ini?")) return;
     await supabase.from("motor").delete().eq("id", id);
     fetchAllData();
@@ -332,6 +340,14 @@ export default function AdminPage() {
     };
     reader.readAsText(file);
   };
+    const handleResetAll = async () => {
+    if (!confirm("Hapus SEMUA data motor & pembiayaan untuk impor ulang bersih?")) return;
+    await supabase.from("pembiayaan").delete().neq("id", "00000000-0000-0000-0000-000000000000");
+    await supabase.from("motor").delete().neq("id", "00000000-0000-0000-0000-000000000000");
+    alert("Database bersih! Silakan klik Impor CSV.");
+    fetchAllData();
+  };
+
   const rp = (n: number) => "Rp " + (Number(n) || 0).toLocaleString("id-ID");
 
   const calcLama = (masuk?: string, keluar?: string) => {
@@ -418,9 +434,17 @@ export default function AdminPage() {
           <button onClick={() => fileInputRef.current?.click()} className="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-xs font-semibold flex items-center gap-1">
             <Upload className="w-3.5 h-3.5" /> Impor CSV
           </button>
+                    <button onClick={handleResetAll} className="px-2.5 py-1.5 rounded-lg bg-rose-700 text-xs font-semibold">
+            Reset Data
+          </button>
+
           <button onClick={handleBackupCSV} className="px-2.5 py-1.5 rounded-lg bg-sky-600 text-xs font-semibold flex items-center gap-1">
             <Download className="w-3.5 h-3.5" /> Backup CSV
           </button>
+                    <button onClick={handleResetAll} className="px-2.5 py-1.5 rounded-lg bg-rose-700 text-xs font-semibold">
+            Reset Data
+          </button>
+
           <button onClick={() => setDarkMode(!darkMode)} className="p-2 rounded-lg bg-slate-800">
             {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
           </button>
