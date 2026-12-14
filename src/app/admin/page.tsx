@@ -240,6 +240,40 @@ export default function AdminPage() {
    };
 
       const headers = parseCSVLine(lines[0]).map((h) => h.toLowerCase());
+            if (headers.includes("keterangan") && !headers.includes("tanggal masuk")) {
+        const pRecords = lines.slice(1).map((line) => {
+          const cols = parseCSVLine(line);
+          const get = (key: string) => {
+            const idx = headers.findIndex((h) => h.includes(key));
+            return idx >= 0 ? cols[idx] : "";
+          };
+          const plat = get("polisi").toUpperCase();
+          const tgl = parseTgl(get("tanggal"));
+          const nom = parseRp(get("nominal"));
+          if (!plat || !nom) return null;
+          const matching = motors
+            .filter((m) => m.no_polisi?.toUpperCase().trim() === plat)
+            .sort((a, b) => (b.tanggal_masuk || "").localeCompare(a.tanggal_masuk || ""));
+          const target = matching.find((m) => !m.tanggal_masuk || !tgl || m.tanggal_masuk <= tgl) || matching[0];
+          return {
+            motor_id: target?.id || null,
+            no_polisi: plat,
+            tanggal: tgl,
+            nominal: nom,
+            keterangan: get("keterangan"),
+          };
+        }).filter(Boolean);
+
+        const { error } = await supabase.from("pembiayaan").insert(pRecords);
+        if (error) alert("Gagal impor pembiayaan: " + error.message);
+        else {
+          alert(`Sukses! ${pRecords.length} rincian pembiayaan berhasil masuk!`);
+          fetchAllData();
+        }
+        e.target.value = "";
+        return;
+      }
+
       const records = lines.slice(1).map((line) => {
         const cols = parseCSVLine(line);
         const get = (key: string) => {
