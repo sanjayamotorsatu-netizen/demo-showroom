@@ -196,7 +196,7 @@ export default function AdminPage() {
     a.click();
   };
 
-  const handleImportCSV = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handleImportCSV = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const reader = new FileReader();
@@ -204,26 +204,96 @@ export default function AdminPage() {
       const text = String(ev.target?.result || "");
       const lines = text.split(/\r?\n/).filter((l) => l.trim());
       if (lines.length < 2) return alert("File CSV kosong!");
-      const headers = lines[0].split(",").map((h) => h.replace(/^"|"$/g, "").trim());
-      const numFields = ["harga_tawar", "harga_beli", "nominal_pembelian", "pembiayaan", "harga_jual", "jumlah_bayar"];
+
+      const parseCSVLine = (line: string) => {
+        const res: string[] = [];
+        let cur = "", inQ = false;
+        for (let i = 0; i < line.length; i++) {
+          const ch = line[i];
+          if (ch === '"') inQ = !inQ;
+          else if (ch === "," && !inQ) { res.push(cur.trim()); cur = ""; }
+          else cur += ch;
+        }
+        res.push(cur.trim());
+        return res.map((v) => v.replace(/^"|"$/g, "").trim());
+      };
+
+      const parseRp = (v?: string) => {
+        if (!v || v.trim() === "-" || v.includes("Rp -")) return 0;
+        const neg = v.includes("(") || v.trim().startsWith("-");
+        const num = Number(v.replace(/[^0-9]/g, "")) || 0;
+        return neg ? -num : num;
+      };
+
+      const parseTgl = (v?: string) => {
+        if (!v) return "";
+        if (/^\d{4}-\d{2}-\d{2}$/.test(v.trim())) return v.trim();
+        const p = v.trim().split(/[-/]/);
+        if (p.length === 3 && p[2].length === 4) {
+          return `${p[2]}-${p[1].padStart(2, "0")}-${p[0].padStart(2, "0")}`;
+        }
+        return "";
+      };
+      const headers = parseCSVLine(lines[0]).map((h) => h.toLowerCase());
       const records = lines.slice(1).map((line) => {
-        const vals = line.match(/(".*?"|[^",\s]+)(?=\s*,|\s*$)/g) || line.split(",");
-        const obj: any = { ...emptyForm };
-        headers.forEach((h, i) => {
-          if (h in obj) {
-            const clean = (vals[i] || "").replace(/^"|"$/g, "").trim();
-            obj[h] = numFields.includes(h) ? Number(clean.replace(/[^0-9.-]/g, "")) || 0 : clean;
-          }
-        });
-        return obj;
-      });
+        const cols = parseCSVLine(line);
+        const get = (key: string) => {
+          const idx = headers.findIndex((h) => h.includes(key));
+          return idx >= 0 ? cols[idx] : "";
+        };
+
+        const nama = get("nama");
+        if (!nama) return null;
+
+        const tglMasuk = parseTgl(get("tanggal masuk"));
+        const tglKeluar = parseTgl(get("tanggal keluar"));
+        const beliDari = get("beli dari");
+        const rawStatus = get("status").toLowerCase();
+        let status: "Ready" | "Terjual" | "Titipan" = "Ready";
+        if (rawStatus.includes("terjual") || tglKeluar) status = "Terjual";
+        else if (rawStatus.includes("titip") || beliDari.toUpperCase().includes("TITIPAN")) status = "Titipan";
+
+        const hargaBeli = parseRp(get("harga beli"));
+        const nomBeliRaw = get("nominal pembelian");
+        const nominalPembelian = nomBeliRaw ? parseRp(nomBeliRaw) : hargaBeli;
+        const hargaJual = parseRp(get("harga jual"));
+        const dpRaw = get("jumlah bayar");
+        const jumlahBayar = dpRaw ? parseRp(dpRaw) : (status === "Terjual" ? hargaJual : 0);
+
+        return {
+          ...emptyForm,
+          nama_motor: nama,
+          warna: get("warna"),
+          tahun: get("tahun") || "2026",
+          no_polisi: get("polisi").toUpperCase(),
+          status,
+          harga_tawar: parseRp(get("harga tawar")),
+          tanggal_masuk: tglMasuk,
+          beli_dari: beliDari,
+          alamat_penjual: get("alamat"),
+          harga_beli: hargaBeli,
+          nominal_pembelian: nominalPembelian,
+          pembiayaan: parseRp(get("pembiayaan")),
+          tanggal_keluar: tglKeluar,
+          jual_ke: get("jual ke"),
+          alamat_pembeli: get("alamat pembeli"),
+          no_hp_pembeli: get("no hp"),
+          harga_jual: hargaJual,
+          jumlah_bayar: jumlahBayar,
+        };
+      }).filter(Boolean);
+
       const { error } = await supabase.from("motor").insert(records);
       if (error) alert("Gagal impor CSV: " + error.message);
       else {
-        alert(`Berhasil mengimpor ${records.length} data motor!`);
+        alert(`Sukses! ${records.length} data motor dari Google Sheets berhasil masuk!`);
         fetchAllData();
       }
+      e.target.value = "";
     };
+    reader.readAsText(file);
+  };
+
     reader.readAsText(file);
   };
   const rp = (n: number) => "Rp " + (Number(n) || 0).toLocaleString("id-ID");
