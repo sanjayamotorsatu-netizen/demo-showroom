@@ -570,7 +570,7 @@ export default function AdminPage() {
             </div>
           </div>
         ) : (
-          <div className="space-y-4">
+                    <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="relative flex-1 min-w-[200px]">
                 <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
@@ -589,53 +589,91 @@ export default function AdminPage() {
               </button>
             </div>
 
-            <div className="rounded-xl border border-slate-800 overflow-x-auto bg-slate-900/60 text-white">
-              <table className="w-full text-xs text-left whitespace-nowrap">
-                <thead className="bg-slate-800 text-slate-300">
-                  <tr>
-                    <th className="p-2">Aksi</th><th className="p-2">Status</th><th className="p-2">Motor</th>
-                    <th className="p-2">Warna/Thn</th><th className="p-2">No. Polisi</th><th className="p-2">Lama</th>
-                    <th className="p-2">Harga Tawar</th><th className="p-2">Tgl Masuk</th><th className="p-2">Beli Dari</th>
-                    <th className="p-2">Alamat Penjual</th><th className="p-2">Harga Beli</th><th className="p-2">Bayar Beli</th>
-                    <th className="p-2">Sisa Utang</th><th className="p-2">Pembiayaan</th><th className="p-2">Tgl Keluar</th>
-                    <th className="p-2">Jual Ke</th><th className="p-2">Alamat Pembeli</th><th className="p-2">No HP Pembeli</th>
-                    <th className="p-2">Harga Jual</th><th className="p-2">Jumlah Bayar</th><th className="p-2">Sisa Piutang</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {loadingData ? (
-                    <tr><td colSpan={21} className="p-4 text-center">Memuat data...</td></tr>
-                  ) : filteredMotors.map((m) => (
-                    <tr key={m.id} className="border-t border-slate-800 hover:bg-slate-800/40">
-                      <td className="p-2 flex gap-1">
-                        <button onClick={() => { setEditingId(m.id); setFormData({ ...emptyForm, ...m }); setShowModal(true); }} className="p-1 bg-sky-600 rounded"><Edit2 className="w-3 h-3" /></button>
-                        <button onClick={() => handleDeleteMotor(m.id)} className="p-1 bg-rose-600 rounded"><Trash2 className="w-3 h-3" /></button>
-                      </td>
-                      <td className="p-2 font-bold">{m.status}</td>
-                      <td className="p-2 font-semibold">{m.nama_motor}</td>
-                      <td className="p-2">{m.warna} / {m.tahun}</td>
-                      <td className="p-2 font-mono">{m.no_polisi}</td>
-                      <td className="p-2">{calcLama(m.tanggal_masuk, m.status === "Terjual" ? m.tanggal_keluar : undefined)} hr</td>
-                      <td className="p-2">{rp(m.harga_tawar)}</td>
-                      <td className="p-2">{m.tanggal_masuk || "-"}</td>
-                      <td className="p-2">{m.beli_dari || "-"}</td>
-                      <td className="p-2">{m.alamat_penjual || "-"}</td>
-                      <td className="p-2">{rp(m.harga_beli)}</td>
-                      <td className="p-2">{rp(m.nominal_pembelian)}</td>
-                      <td className="p-2 text-rose-400 font-semibold">{rp(sisaUtang(m))}</td>
-                      <td className="p-2 text-sky-400">{rp(m.pembiayaan)}</td>
-                      <td className="p-2">{m.tanggal_keluar || "-"}</td>
-                      <td className="p-2">{m.jual_ke || "-"}</td>
-                      <td className="p-2">{m.alamat_pembeli || "-"}</td>
-                      <td className="p-2">{m.no_hp_pembeli || "-"}</td>
-                      <td className="p-2">{rp(m.harga_jual)}</td>
-                      <td className="p-2">{rp(m.jumlah_bayar)}</td>
-                      <td className="p-2 text-amber-400 font-semibold">{rp(sisaPiutang(m))}</td>
+            {activeTab === "ringkasan" ? (
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-3 text-white">
+                <div className="p-4 rounded-xl bg-slate-900 border border-slate-800">
+                  <div className="text-xs text-slate-400">Total Laba Bersih (Terjual)</div>
+                  <div className="text-lg font-bold text-emerald-400">
+                    {rp(motors.filter((m) => m.status === "Terjual").reduce((a, m) => a + labaBersih(m), 0))}
+                  </div>
+                </div>
+                <div className="p-4 rounded-xl bg-slate-900 border border-slate-800">
+                  <div className="text-xs text-slate-400">Nilai Modal Stok Aktif</div>
+                  <div className="text-lg font-bold text-sky-400">
+                    {rp(laporanStock.reduce((a, m) => a + hargaJadi(m), 0))}
+                  </div>
+                </div>
+                <div className="p-4 rounded-xl bg-slate-900 border border-slate-800">
+                  <div className="text-xs text-slate-400">Stok Aktif (Ready + Titipan)</div>
+                  <div className="text-lg font-bold text-white">{laporanStock.length} Unit</div>
+                </div>
+                <div className="p-4 rounded-xl bg-slate-900 border border-slate-800">
+                  <div className="text-xs text-slate-400">Total Sisa Utang Beli</div>
+                  <div className="text-lg font-bold text-rose-400">{rp(motors.reduce((a, m) => a + sisaUtang(m), 0))}</div>
+                </div>
+                <div className="p-4 rounded-xl bg-slate-900 border border-slate-800">
+                  <div className="text-xs text-slate-400">Total Sisa Piutang Jual</div>
+                  <div className="text-lg font-bold text-amber-400">{rp(motors.reduce((a, m) => a + sisaPiutang(m), 0))}</div>
+                </div>
+                <div className="p-4 rounded-xl bg-slate-900 border border-slate-800">
+                  <div className="text-xs text-slate-400">Total Pembiayaan</div>
+                  <div className="text-lg font-bold text-purple-400">{rp(motors.reduce((a, m) => a + (Number(m.pembiayaan) || 0), 0))}</div>
+                </div>
+              </div>
+            ) : (
+              <div className="rounded-xl border border-slate-800 overflow-x-auto bg-slate-900/60 text-white">
+                <table className="w-full text-xs text-left whitespace-nowrap">
+                  <thead className="bg-slate-800 text-slate-300">
+                    <tr>
+                      <th className="p-2">Aksi</th><th className="p-2">Status</th><th className="p-2">Motor</th>
+                      <th className="p-2">Warna/Thn</th><th className="p-2">No. Polisi</th><th className="p-2">Lama</th>
+                      <th className="p-2">Harga Tawar</th><th className="p-2">Tgl Masuk</th><th className="p-2">Beli Dari</th>
+                      <th className="p-2">Alamat Penjual</th><th className="p-2">Harga Beli</th><th className="p-2">Bayar Beli</th>
+                      <th className="p-2">Sisa Utang</th><th className="p-2">Pembiayaan</th><th className="p-2">Harga Jadi</th>
+                      <th className="p-2">Tgl Keluar</th><th className="p-2">Jual Ke</th><th className="p-2">Alamat Pembeli</th>
+                      <th className="p-2">No HP Pembeli</th><th className="p-2">Harga Jual</th><th className="p-2">Jumlah Bayar</th>
+                      <th className="p-2">Sisa Piutang</th><th className="p-2">Laba Bersih</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody>
+                    {loadingData ? (
+                      <tr><td colSpan={23} className="p-4 text-center">Memuat data...</td></tr>
+                    ) : filteredMotors.map((m) => (
+                      <tr key={m.id} className="border-t border-slate-800 hover:bg-slate-800/40">
+                        <td className="p-2 flex gap-1">
+                          <button onClick={() => { setEditingId(m.id); setFormData({ ...emptyForm, ...m }); setShowModal(true); }} className="p-1 bg-sky-600 rounded"><Edit2 className="w-3 h-3" /></button>
+                          <button onClick={() => handleDeleteMotor(m.id)} className="p-1 bg-rose-600 rounded"><Trash2 className="w-3 h-3" /></button>
+                        </td>
+                        <td className="p-2 font-bold">{m.status}</td>
+                        <td className="p-2 font-semibold">{m.nama_motor}</td>
+                        <td className="p-2">{m.warna} / {m.tahun}</td>
+                        <td className="p-2 font-mono">{m.no_polisi}</td>
+                        <td className="p-2">{calcLama(m.tanggal_masuk, m.status === "Terjual" ? m.tanggal_keluar : undefined)} hr</td>
+                        <td className="p-2">{rp(m.harga_tawar)}</td>
+                        <td className="p-2">{m.tanggal_masuk || "-"}</td>
+                        <td className="p-2">{m.beli_dari || "-"}</td>
+                        <td className="p-2">{m.alamat_penjual || "-"}</td>
+                        <td className="p-2">{rp(m.harga_beli)}</td>
+                        <td className="p-2">{rp(m.nominal_pembelian)}</td>
+                        <td className="p-2 text-rose-400 font-semibold">{rp(sisaUtang(m))}</td>
+                        <td className="p-2 text-sky-400">{rp(m.pembiayaan)}</td>
+                        <td className="p-2 font-semibold">{rp(hargaJadi(m))}</td>
+                        <td className="p-2">{m.tanggal_keluar || "-"}</td>
+                        <td className="p-2">{m.jual_ke || "-"}</td>
+                        <td className="p-2">{m.alamat_pembeli || "-"}</td>
+                        <td className="p-2">{m.no_hp_pembeli || "-"}</td>
+                        <td className="p-2">{rp(m.harga_jual)}</td>
+                        <td className="p-2">{rp(m.jumlah_bayar)}</td>
+                        <td className="p-2 text-amber-400 font-semibold">{rp(sisaPiutang(m))}</td>
+                        <td className={`p-2 font-bold ${m.status === "Terjual" ? (labaBersih(m) >= 0 ? "text-emerald-400" : "text-rose-400") : "text-slate-500"}`}>
+                          {m.status === "Terjual" ? rp(labaBersih(m)) : "-"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         )}
       </main>
