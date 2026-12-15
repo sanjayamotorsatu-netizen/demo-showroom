@@ -545,7 +545,7 @@ export default function AdminPage() {
           </div>
         )}
 
-        {["masuk", "keluar", "stock", "lama", "piutang"].includes(activeTab) && (
+        {["utama", "masuk", "keluar", "stock", "lama", "piutang"].includes(activeTab) && (
           <div className="space-y-3">
             <div className="flex flex-wrap gap-2">
               <div className="relative flex-1 min-w-[180px]">
@@ -562,13 +562,15 @@ export default function AdminPage() {
                     {["01","02","03","04","05","06","07","08","09","10","11","12"].map((m) => <option key={m} value={m}>Bln {m}</option>)}
                   </select>
                   <select value={selectedYear} onChange={(e) => setSelectedYear(e.target.value)} className="p-2 rounded-xl bg-slate-900 text-white border border-slate-800 text-xs">
-                    {["2025","2026","2027","2028"].map((y) => <option key={y} value={y}>{y}</option>)}
+                    Array.from({ length: 10 }, (_, i) => String(2025 + i))
                   </select>
                 </>
               )}
-              <button onClick={() => { setEditingId(null); setFormData({ ...emptyForm, status: activeTab === "keluar" ? "Terjual" : "Ready" }); setShowModal(true); }} className="px-3 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs flex items-center gap-1">
-                <Plus className="w-3.5 h-3.5" /> Tambah
-              </button>
+                         {(activeTab === "masuk" || activeTab === "keluar") && (
+             <button onClick={() => { setEditingId(null); setFormData({ ...emptyForm, status: activeTab === "keluar" ? "Terjual" : "Ready" }); setShowModal(true); }} className="px-3 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs flex items-center gap-1">
+               <Plus className="w-3.5 h-3.5" /> {activeTab === "keluar" ? "Catat Keluar" : "Motor Masuk"}
+             </button>
+           )}
             </div>
 
             {activeTab === "stock" && (
@@ -613,7 +615,7 @@ export default function AdminPage() {
             <div className="flex gap-2 items-center p-3 rounded-2xl bg-slate-900 border border-slate-800 text-xs">
               <span className="font-bold text-amber-400">Bulan:</span>
               <select value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)} className="p-2 rounded bg-slate-800">{["01","02","03","04","05","06","07","08","09","10","11","12"].map((m) => <option key={m} value={m}>{m}</option>)}</select>
-              <select value={selectedYear} onChange={(e) => setSelectedYear(e.target.value)} className="p-2 rounded bg-slate-800">{["2025","2026","2027","2028"].map((y) => <option key={y} value={y}>{y}</option>)}</select>
+                            <select value={selectedYear} onChange={(e) => setSelectedYear(e.target.value)} className="p-2 rounded bg-slate-800">{Array.from({ length: 20 }, (_, i) => String(2025 + i)).map((y) => <option key={y} value={y}>{y}</option>)}</select>
             </div>
             {[
               { title: `MOTOR MASUK (${ymFilter})`, list: motors.filter((m) => (m.tanggal_masuk || "").startsWith(ymFilter)), valFn: (m: Motor) => Number(m.harga_beli) },
