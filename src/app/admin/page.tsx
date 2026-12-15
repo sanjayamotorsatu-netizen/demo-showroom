@@ -761,7 +761,7 @@ export default function AdminPage() {
       )}
             {showModal && (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3">
-          <form onSubmit={handleSaveMotor} className="bg-slate-900 text-white border border-slate-700 rounded-2xl p-4 w-full max-w-lg max-h-[90vh] overflow-y-auto space-y-3 text-xs">
+                    <form onSubmit={handleSaveMotor} className="bg-slate-900 text-white border border-slate-700 rounded-2xl p-4 w-full max-w-lg max-h-[90vh] overflow-y-auto space-y-3 text-xs">
             <div className="font-bold text-base text-amber-400">
               {editingId ? "Edit Data Lengkap Unit" : activeTab === "keluar" ? "Catat Motor Keluar (Dari Stock)" : "Tambah Motor Masuk"}
             </div>
@@ -793,7 +793,7 @@ export default function AdminPage() {
             )}
 
             {(editingId || activeTab !== "keluar") && (
-              <div className="grid grid-cols-2 gap-2">
+                                    <div className="grid grid-cols-2 gap-2">
                 {(editingId || activeTab === "masuk") && (
                   <>
                     <label>Status<select value={formData.status} onChange={(e) => setFormData({ ...formData, status: e.target.value as any })} className="w-full p-2 rounded bg-slate-800 mt-1"><option>Ready</option><option>Titipan</option>{editingId && <option>Terjual</option>}</select></label>
