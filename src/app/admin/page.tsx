@@ -332,12 +332,12 @@ export default function AdminPage() {
         };
       }).filter(Boolean);
       const { error } = await supabase.from("motor").insert(records);
-      if (error) alert("Gagal impor: " + error.message); else { alert(`Sukses impor ${records.length} data motor!`); fetchAllData(); }
+      if (error) alert("Gagal impor: " + error.message); else { alert("Sukses impor " + records.length + " data motor!"); fetchAllData(); }
       e.target.value = "";
     };
     reader.readAsText(file);
   };
-  const ymFilter = `${selectedYear}-${selectedMonth}`;
+  const ymFilter = selectedYear + "-" + selectedMonth;
   const filteredMotors = useMemo(() => {
     const q = searchQuery.toLowerCase();
     return motors.filter((m) => {
