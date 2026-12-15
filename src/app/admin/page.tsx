@@ -377,11 +377,11 @@ export default function AdminPage() {
     );
   }
 
-  const tabs = [
+    const tabs = [
     { id: "utama", label: "Utama" },
     { id: "masuk", label: "Motor Masuk" },
     { id: "keluar", label: "Motor Keluar" },
-    { id: "stock", label: `Stock (${stockMotors.length})` },
+    { id: "stock", label: "Stock (" + stockMotors.length + ")" },
     { id: "lama", label: "Stok >30hr" },
     { id: "piutang", label: "Piutang & Utang" },
     { id: "pembiayaan", label: "Pembiayaan" },
@@ -393,7 +393,6 @@ export default function AdminPage() {
   return (
     <div className={darkMode ? "min-h-screen bg-slate-950 text-slate-100 pb-20" : "min-h-screen bg-slate-100 text-slate-900 pb-20"}>
       <header className="sticky top-0 z-20 px-4 py-3 border-b border-slate-800 bg-slate-900 text-white flex items-center justify-between gap-2">
-        <div className="font-bold text-amber-400 text-sm">SANJAYA MOTOR SPORT</div>
         <div className="flex items-center gap-1.5">
           <input ref={fileInputRef} type="file" accept=".csv" onChange={handleImportCSV} className="hidden" />
           <button onClick={() => fileInputRef.current?.click()} className="px-2 py-1.5 rounded-lg bg-emerald-600 text-xs font-semibold flex items-center gap-1"><Upload className="w-3.5 h-3.5" /> CSV</button>
