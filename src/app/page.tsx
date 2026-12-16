@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { createClient } from "@supabase/supabase-js";
-import { Sun, Moon, Search, RefreshCw, MessageCircle } from "lucide-react";
+import { Sun, Moon, Search, RefreshCw, Download, MessageCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 const SUPABASE_URL = "https://" + "eumtntpobiuflvcbkgdr" + ".supabase.co";
@@ -17,8 +17,28 @@ export default function HomePage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [darkMode, setDarkMode] = useState(false);
+  const [installPrompt, setInstallPrompt] = useState<any>(null);
   const tapCount = useRef(0);
   const tapTimer = useRef<any>(null);
+
+  useEffect(() => {
+    const handler = (e: any) => {
+      e.preventDefault();
+      setInstallPrompt(e);
+    };
+    window.addEventListener("beforeinstallprompt", handler);
+    return () => window.removeEventListener("beforeinstallprompt", handler);
+  }, []);
+
+  const handleInstall = async () => {
+    if (installPrompt) {
+      installPrompt.prompt();
+      await installPrompt.userChoice;
+      setInstallPrompt(null);
+    } else {
+      alert("Untuk pasang aplikasi di HP: tekan titik tiga (⋮) di pojok browser lalu pilih 'Tambahkan ke layar utama' / 'Install app'.");
+    }
+  };
 
   const handleLogoTap = () => {
     tapCount.current += 1;
@@ -43,7 +63,6 @@ export default function HomePage() {
   };
 
   useEffect(() => { fetchStok(); }, []);
-
   const filtered = useMemo(() => {
     const q = search.toLowerCase().trim();
     if (!q) return motors;
@@ -71,9 +90,14 @@ export default function HomePage() {
             <div className="text-[11px] text-slate-300">Daftar Stok Unit Motor Siap Pakai</div>
           </div>
         </div>
-        <button onClick={() => setDarkMode(!darkMode)} className="p-2 rounded-xl bg-slate-800 border border-slate-700">
-          {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-200" />}
-        </button>
+        <div className="flex items-center gap-2">
+          <button onClick={() => setDarkMode(!darkMode)} className="p-2 rounded-xl bg-slate-800 border border-slate-700">
+            {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-200" />}
+          </button>
+          <button onClick={handleInstall} className="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold flex items-center gap-1.5">
+            <Download className="w-3.5 h-3.5" /> Install App
+          </button>
+        </div>
       </header>
 
       <main className="max-w-5xl mx-auto p-4 space-y-4">
