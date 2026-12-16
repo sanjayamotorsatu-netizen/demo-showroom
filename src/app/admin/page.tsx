@@ -301,17 +301,16 @@ export default function AdminPage() {
   const totalPengeluaran = useMemo(() => pengeluaranList.reduce((a, o) => a + (Number(o.nominal) || 0), 0), [pengeluaranList]);
 
   const handleSavePerputaran = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const puTotal = totalPiutangUangAktif + pPiutangUang;
-    const hasil = (totalNilaiStock + totalPiutangMotor + puTotal + pCash + pBank - totalUtangBeli) - totalModalAktif;
-    await supabase.from("perkembangan_modal").insert([{
-      tanggal: pTanggal, stock_motor: totalNilaiStock, piutang_motor: totalPiutangMotor,
-      piutang_uang: puTotal, uang_cash: pCash, uang_bank: pBank, utang: totalUtangBeli,
-      total_modal: totalModalAktif, hasil,
-    }]);
-    setPPiutangUang(0); setPCash(0); setPBank(0);
-    fetchAllData();
-  };
+  e.preventDefault();
+  const hasil = (totalNilaiStock + totalPiutangMotor + totalPiutangUangAktif + pCash + pBank - totalUtangBeli) - totalModalAktif;
+  await supabase.from("perkembangan_modal").insert([{
+    tanggal: pTanggal, stock_motor: totalNilaiStock, piutang_motor: totalPiutangMotor,
+    piutang_uang: totalPiutangUangAktif, uang_cash: pCash, uang_bank: pBank, utang: totalUtangBeli,
+    pengeluaran: totalPengeluaran, total_modal: totalModalAktif, hasil,
+  }]);
+  setPCash(0); setPBank(0);
+  fetchAllData();
+};
 
   const handleBackupCSV = () => {
     const headers = Object.keys(emptyForm);
@@ -576,7 +575,7 @@ export default function AdminPage() {
                 <div>Stock Motor (Otomatis)<input value={rp(totalNilaiStock)} disabled className={"w-full p-2 rounded-xl border text-sky-500 font-bold mt-1 " + inputBg} /></div>
                 <div>Piutang Motor (Otomatis)<input value={rp(totalPiutangMotor)} disabled className={"w-full p-2 rounded-xl border text-amber-500 font-bold mt-1 " + inputBg} /></div>
                 <div>Utang Beli (Otomatis)<input value={rp(totalUtangBeli)} disabled className={"w-full p-2 rounded-xl border text-rose-500 font-bold mt-1 " + inputBg} /></div>
-                <div>Piutang Uang ({rp(totalPiutangUangAktif)} + tambahan)<input type="text" inputMode="numeric" placeholder="Tambahan kasbon..." value={fmtNum(pPiutangUang)} onChange={(e) => setPPiutangUang(parseNum(e.target.value))} className={"w-full p-2 rounded-xl border mt-1 " + inputBg} /></div>
+                <div>Piutang Uang (Otomatis)<input value={rp(totalPiutangUangAktif)} disabled className={"w-full p-2 rounded-xl border text-amber-500 font-bold mt-1 " + inputBg} /></div>
                 <div>Uang Cash<input type="text" inputMode="numeric" placeholder="Nominal cash..." value={fmtNum(pCash)} onChange={(e) => setPCash(parseNum(e.target.value))} className={"w-full p-2 rounded-xl border mt-1 " + inputBg} /></div>
                 <div>Uang di Bank<input type="text" inputMode="numeric" placeholder="Saldo bank..." value={fmtNum(pBank)} onChange={(e) => setPBank(parseNum(e.target.value))} className={"w-full p-2 rounded-xl border mt-1 " + inputBg} /></div>
                 <div>Total Modal (Otomatis)<input value={rp(totalModalAktif)} disabled className={"w-full p-2 rounded-xl border text-purple-500 font-bold mt-1 " + inputBg} /></div>
