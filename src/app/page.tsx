@@ -108,9 +108,7 @@ export default function HomePage() {
               return (
                 <a
                   key={m.id}
-                  href={"https://wa.me" + waMsg}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                  href={"https://whatsapp.com" + waMsg}
                   className={"p-3.5 rounded-2xl border flex items-center justify-between gap-3 transition hover:border-emerald-500/60 " + (darkMode ? "bg-slate-900 border-slate-800" : "bg-white border-slate-200 shadow-sm")}
                 >
                   <div className="space-y-1 min-w-0">
@@ -134,9 +132,7 @@ export default function HomePage() {
       </main>
 
       <a
-        href={"https://wa.me" + encodeURIComponent("Halo Sanjaya Motor Sport, saya ingin tanya stok unit motor.")}
-        target="_blank"
-        rel="noopener noreferrer"
+        href={"https://whatsapp.com" + encodeURIComponent("Halo Sanjaya Motor Sport, saya ingin tanya stok unit motor.")}
         className="fixed bottom-5 right-5 z-30 px-4 py-3 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg shadow-emerald-950/40 flex items-center gap-2 text-xs font-bold"
       >
         <MessageCircle className="w-5 h-5" />
