@@ -469,26 +469,26 @@ export default function AdminPage() {
       </div>
 
       <main className="p-4 max-w-4xl mx-auto space-y-4">
-        {activeTab === "utama" && (
+                {activeTab === "utama" && (
           <div className="space-y-4">
-                     <div className="grid grid-cols-2 gap-3">
-           <div className={"p-3.5 rounded-2xl border " + cardBg}>
-             <div className="text-xs text-slate-400">Laba Bersih (Terjual)</div>
-             <div className="text-base font-bold text-emerald-500 mt-1">{rp(motors.filter((m) => m.status === "Terjual").reduce((a, m) => a + labaBersih(m), 0))}</div>
-           </div>
-           <div className={"p-3.5 rounded-2xl border " + cardBg}>
-             <div className="text-xs text-slate-400">Modal Stock Aktif ({stockMotors.length})</div>
-             <div className="text-base font-bold text-sky-500 mt-1">{rp(totalNilaiStock)}</div>
-           </div>
-           <div className={"p-3.5 rounded-2xl border " + cardBg}>
-             <div className="text-xs text-slate-400">Piutang Motor + Uang</div>
-             <div className="text-base font-bold text-amber-500 mt-1">{rp(totalPiutangMotor + totalPiutangUangAktif)}</div>
-           </div>
-           <div className={"p-3.5 rounded-2xl border " + cardBg}>
-             <div className="text-xs text-slate-400">Saldo Catatan Modal</div>
-             <div className="text-base font-bold text-purple-500 mt-1">{rp(totalModalAktif)}</div>
-           </div>
-         </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className={"p-3.5 rounded-2xl border " + cardBg}>
+                <div className="text-xs text-slate-400">Laba Bersih (Terjual)</div>
+                <div className="text-base font-bold text-emerald-500 mt-1">{rp(motors.filter((m) => m.status === "Terjual").reduce((a, m) => a + labaBersih(m), 0))}</div>
+              </div>
+              <div className={"p-3.5 rounded-2xl border " + cardBg}>
+                <div className="text-xs text-slate-400">Modal Stock Aktif ({stockMotors.length})</div>
+                <div className="text-base font-bold text-sky-500 mt-1">{rp(totalNilaiStock)}</div>
+              </div>
+              <div className={"p-3.5 rounded-2xl border " + cardBg}>
+                <div className="text-xs text-slate-400">Piutang Motor + Uang</div>
+                <div className="text-base font-bold text-amber-500 mt-1">{rp(totalPiutangMotor + totalPiutangUangAktif)}</div>
+              </div>
+              <div className={"p-3.5 rounded-2xl border " + cardBg}>
+                <div className="text-xs text-slate-400">Saldo Catatan Modal</div>
+                <div className="text-base font-bold text-purple-500 mt-1">{rp(totalModalAktif)}</div>
+              </div>
+            </div>
             {perputaranList[0] && (
               <div className={"p-4 rounded-2xl border flex justify-between items-center " + cardBg}>
                 <div>
@@ -504,7 +504,7 @@ export default function AdminPage() {
         {activeTab === "pengeluaran" && (
           <div className="space-y-4">
             <div className={"p-4 rounded-2xl border flex justify-between items-center " + cardBg}>
-              <span className="text-sm text-slate-400">Total Pengeluaran Operasional</span>
+              <span className="text-sm text-slate-400">Total Catatan Pengeluaran</span>
               <span className="text-lg font-bold text-rose-500">{rp(totalPengeluaran)}</span>
             </div>
             <form onSubmit={handleAddPengeluaran} className={"p-4 rounded-2xl border space-y-2.5 text-xs " + cardBg}>
@@ -580,6 +580,7 @@ export default function AdminPage() {
                 <div>Uang Cash<input type="text" inputMode="numeric" placeholder="Nominal cash..." value={fmtNum(pCash)} onChange={(e) => setPCash(parseNum(e.target.value))} className={"w-full p-2 rounded-xl border mt-1 " + inputBg} /></div>
                 <div>Uang di Bank<input type="text" inputMode="numeric" placeholder="Saldo bank..." value={fmtNum(pBank)} onChange={(e) => setPBank(parseNum(e.target.value))} className={"w-full p-2 rounded-xl border mt-1 " + inputBg} /></div>
                 <div>Total Modal (Otomatis)<input value={rp(totalModalAktif)} disabled className={"w-full p-2 rounded-xl border text-purple-500 font-bold mt-1 " + inputBg} /></div>
+                <div className="col-span-2">Catatan Pengeluaran (Referensi)<input value={rp(totalPengeluaran)} disabled className={"w-full p-2 rounded-xl border text-rose-500 font-bold mt-1 " + inputBg} /></div>
               </div>
               <button className="w-full py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-sm">Simpan Perkembangan Modal</button>
             </form>
