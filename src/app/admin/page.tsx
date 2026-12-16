@@ -471,24 +471,24 @@ export default function AdminPage() {
       <main className="p-4 max-w-4xl mx-auto space-y-4">
         {activeTab === "utama" && (
           <div className="space-y-4">
-            <div className="grid grid-cols-2 gap-3">
-              <div className={"p-3.5 rounded-2xl border " + cardBg}>
-                <div className="text-xs text-slate-400">Laba Bersih (Terjual - Ops)</div>
-                <div className="text-base font-bold text-emerald-500 mt-1">{rp(motors.filter((m) => m.status === "Terjual").reduce((a, m) => a + labaBersih(m), 0) - totalPengeluaran)}</div>
-              </div>
-              <div className={"p-3.5 rounded-2xl border " + cardBg}>
-                <div className="text-xs text-slate-400">Modal Stock Aktif ({stockMotors.length})</div>
-                <div className="text-base font-bold text-sky-500 mt-1">{rp(totalNilaiStock)}</div>
-              </div>
-              <div className={"p-3.5 rounded-2xl border " + cardBg}>
-                <div className="text-xs text-slate-400">Piutang Motor + Uang</div>
-                <div className="text-base font-bold text-amber-500 mt-1">{rp(totalPiutangMotor + totalPiutangUangAktif)}</div>
-              </div>
-              <div className={"p-3.5 rounded-2xl border " + cardBg}>
-                <div className="text-xs text-slate-400">Saldo Catatan Modal</div>
-                <div className="text-base font-bold text-purple-500 mt-1">{rp(totalModalAktif)}</div>
-              </div>
-            </div>
+                     <div className="grid grid-cols-2 gap-3">
+           <div className={"p-3.5 rounded-2xl border " + cardBg}>
+             <div className="text-xs text-slate-400">Laba Bersih (Terjual)</div>
+             <div className="text-base font-bold text-emerald-500 mt-1">{rp(motors.filter((m) => m.status === "Terjual").reduce((a, m) => a + labaBersih(m), 0))}</div>
+           </div>
+           <div className={"p-3.5 rounded-2xl border " + cardBg}>
+             <div className="text-xs text-slate-400">Modal Stock Aktif ({stockMotors.length})</div>
+             <div className="text-base font-bold text-sky-500 mt-1">{rp(totalNilaiStock)}</div>
+           </div>
+           <div className={"p-3.5 rounded-2xl border " + cardBg}>
+             <div className="text-xs text-slate-400">Piutang Motor + Uang</div>
+             <div className="text-base font-bold text-amber-500 mt-1">{rp(totalPiutangMotor + totalPiutangUangAktif)}</div>
+           </div>
+           <div className={"p-3.5 rounded-2xl border " + cardBg}>
+             <div className="text-xs text-slate-400">Saldo Catatan Modal</div>
+             <div className="text-base font-bold text-purple-500 mt-1">{rp(totalModalAktif)}</div>
+           </div>
+         </div>
             {perputaranList[0] && (
               <div className={"p-4 rounded-2xl border flex justify-between items-center " + cardBg}>
                 <div>
