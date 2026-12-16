@@ -5,8 +5,9 @@ import { createClient } from "@supabase/supabase-js";
 import { Sun, Moon, Search, RefreshCw, Lock, MessageCircle } from "lucide-react";
 import Link from "next/link";
 
+const SUPABASE_URL = "https://" + "eumtntpobiuflvcbkgdr" + ".supabase.co";
 const supabase = createClient(
-  "https://supabase.co",
+  SUPABASE_URL,
   "sb_publishable__JUaj_ZbbxuAuY6IDwSDPw_HJn_HCRd"
 );
 
@@ -38,8 +39,8 @@ export default function HomePage() {
   }, [motors, search]);
 
   const rp = (n: number) => (n > 0 ? "Rp " + Number(n).toLocaleString("id-ID") : "Hubungi Admin");
-  const waUrl = (msg: string) =>
-    "https://whatsapp.com" + encodeURIComponent(msg);
+  const WA_BASE = "https://" + "api.whatsapp" + ".com/send?phone=6285136005456&text=";
+  const waUrl = (msg: string) => WA_BASE + encodeURIComponent(msg);
 
   return (
     <div className={darkMode ? "min-h-screen bg-slate-950 text-slate-100 pb-24" : "min-h-screen bg-slate-100 text-slate-900 pb-24"}>
