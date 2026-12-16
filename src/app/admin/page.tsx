@@ -66,6 +66,22 @@ export interface PerkembanganModal {
   hasil: number;
 }
 
+export interface PiutangUang {
+  id: string;
+  tanggal: string;
+  nama: string;
+  keterangan: string;
+  nominal: number;
+  dibayar: number;
+}
+
+export interface Pengeluaran {
+  id: string;
+  tanggal: string;
+  keterangan: string;
+  nominal: number;
+}
+
 const emptyForm: Omit<Motor, "id" | "created_at"> = {
   nama_motor: "", warna: "", tahun: new Date().getFullYear().toString(),
   no_polisi: "", status: "Ready", harga_tawar: 0,
@@ -74,6 +90,13 @@ const emptyForm: Omit<Motor, "id" | "created_at"> = {
   pembiayaan: 0, tanggal_keluar: "", jual_ke: "", alamat_pembeli: "",
   no_hp_pembeli: "", harga_jual: 0, jumlah_bayar: 0,
 };
+const fmtNum = (val: number | string) => {
+  const num = typeof val === "number" ? val : Number(String(val).replace(/[^0-9]/g, ""));
+  return num > 0 ? num.toLocaleString("id-ID") : "";
+};
+
+const parseNum = (str: string) => Number(String(str).replace(/[^0-9]/g, "")) || 0;
+
 export default function AdminPage() {
   const [session, setSession] = useState<any>(null);
   const [email, setEmail] = useState("sanjayamotorsatu@gmail.com");
@@ -85,6 +108,8 @@ export default function AdminPage() {
   const [pembiayaanList, setPembiayaanList] = useState<Pembiayaan[]>([]);
   const [modalList, setModalList] = useState<CatatanModal[]>([]);
   const [perputaranList, setPerputaranList] = useState<PerkembanganModal[]>([]);
+  const [piutangUangList, setPiutangUangList] = useState<PiutangUang[]>([]);
+  const [pengeluaranList, setPengeluaranList] = useState<Pengeluaran[]>([]);
 
   const [activeTab, setActiveTab] = useState<string>("utama");
   const [searchQuery, setSearchQuery] = useState("");
@@ -97,25 +122,34 @@ export default function AdminPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formData, setFormData] = useState(emptyForm);
 
-  const [payModal, setPayModal] = useState<{ motor: Motor; type: "piutang" | "utang" } | null>(null);
-  const [payAmount, setPayAmount] = useState("");
+  const [payModal, setPayModal] = useState<{ item: any; type: "piutang" | "utang" | "piutang_uang" } | null>(null);
+  const [payAmount, setPayAmount] = useState(0);
 
   const [showBiayaModal, setShowBiayaModal] = useState(false);
   const [biayaSearch, setBiayaSearch] = useState("");
   const [selectedBiayaMotor, setSelectedBiayaMotor] = useState<Motor | null>(null);
   const [biayaTanggal, setBiayaTanggal] = useState(new Date().toISOString().split("T")[0]);
-  const [biayaNominal, setBiayaNominal] = useState("");
+  const [biayaNominal, setBiayaNominal] = useState(0);
   const [biayaKet, setBiayaKet] = useState("");
 
   const [mTanggal, setMTanggal] = useState(new Date().toISOString().split("T")[0]);
   const [mJenis, setMJenis] = useState<"Tambah" | "Kurang">("Tambah");
   const [mKet, setMKet] = useState("");
-  const [mNominal, setMNominal] = useState("");
+  const [mNominal, setMNominal] = useState(0);
+
+  const [puTanggal, setPuTanggal] = useState(new Date().toISOString().split("T")[0]);
+  const [puNama, setPuNama] = useState("");
+  const [puKet, setPuKet] = useState("");
+  const [puNominal, setPuNominal] = useState(0);
+
+  const [outTanggal, setOutTanggal] = useState(new Date().toISOString().split("T")[0]);
+  const [outKet, setOutKet] = useState("");
+  const [outNominal, setOutNominal] = useState(0);
 
   const [pTanggal, setPTanggal] = useState(new Date().toISOString().split("T")[0]);
-  const [pPiutangUang, setPPiutangUang] = useState("");
-  const [pCash, setPCash] = useState("");
-  const [pBank, setPBank] = useState("");
+  const [pPiutangUang, setPPiutangUang] = useState(0);
+  const [pCash, setPCash] = useState(0);
+  const [pBank, setPBank] = useState(0);
   const [selectedPerputaran, setSelectedPerputaran] = useState<PerkembanganModal | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -132,16 +166,20 @@ export default function AdminPage() {
   }, []);
 
   const fetchAllData = async () => {
-    const [mRes, pRes, modRes, perpRes] = await Promise.all([
+    const [mRes, pRes, modRes, perpRes, puRes, outRes] = await Promise.all([
       supabase.from("motor").select("*").order("tanggal_masuk", { ascending: false }).order("created_at", { ascending: false }),
       supabase.from("pembiayaan").select("*").order("tanggal", { ascending: false }),
       supabase.from("catatan_modal").select("*").order("tanggal", { ascending: false }).order("created_at", { ascending: false }),
       supabase.from("perkembangan_modal").select("*").order("tanggal", { ascending: false }).order("created_at", { ascending: false }),
+      supabase.from("piutang_uang").select("*").order("tanggal", { ascending: false }),
+      supabase.from("pengeluaran").select("*").order("tanggal", { ascending: false }),
     ]);
     if (mRes.data) setMotors(mRes.data as Motor[]);
     if (pRes.data) setPembiayaanList(pRes.data as Pembiayaan[]);
     if (modRes.data) setModalList(modRes.data as CatatanModal[]);
     if (perpRes.data) setPerputaranList(perpRes.data as PerkembanganModal[]);
+    if (puRes.data) setPiutangUangList(puRes.data as PiutangUang[]);
+    if (outRes.data) setPengeluaranList(outRes.data as Pengeluaran[]);
   };
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -179,30 +217,31 @@ export default function AdminPage() {
 
   const handlePayInstallment = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!payModal) return;
-    const add = Number(payAmount) || 0;
-    if (add <= 0) return;
-    const { motor, type } = payModal;
-    const updateObj = type === "piutang"
-      ? { jumlah_bayar: (Number(motor.jumlah_bayar) || 0) + add }
-      : { nominal_pembelian: (Number(motor.nominal_pembelian) || 0) + add };
-    await supabase.from("motor").update(updateObj).eq("id", motor.id);
-    setPayModal(null); setPayAmount("");
+    if (!payModal || payAmount <= 0) return;
+    const { item, type } = payModal;
+    if (type === "piutang_uang") {
+      await supabase.from("piutang_uang").update({ dibayar: (Number(item.dibayar) || 0) + payAmount }).eq("id", item.id);
+    } else {
+      const updateObj = type === "piutang"
+        ? { jumlah_bayar: (Number(item.jumlah_bayar) || 0) + payAmount }
+        : { nominal_pembelian: (Number(item.nominal_pembelian) || 0) + payAmount };
+      await supabase.from("motor").update(updateObj).eq("id", item.id);
+    }
+    setPayModal(null); setPayAmount(0);
     fetchAllData();
   };
 
   const handleAddPembiayaan = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedBiayaMotor) return alert("Pilih unit motor dari daftar stok terlebih dahulu!");
-    const nom = Number(biayaNominal) || 0;
     await supabase.from("pembiayaan").insert([{
       motor_id: selectedBiayaMotor.id, no_polisi: selectedBiayaMotor.no_polisi,
-      tanggal: biayaTanggal, nominal: nom, keterangan: biayaKet,
+      tanggal: biayaTanggal, nominal: biayaNominal, keterangan: biayaKet,
     }]);
     await supabase.from("motor").update({
-      pembiayaan: (Number(selectedBiayaMotor.pembiayaan) || 0) + nom,
+      pembiayaan: (Number(selectedBiayaMotor.pembiayaan) || 0) + biayaNominal,
     }).eq("id", selectedBiayaMotor.id);
-    setShowBiayaModal(false); setSelectedBiayaMotor(null); setBiayaSearch(""); setBiayaNominal(""); setBiayaKet("");
+    setShowBiayaModal(false); setSelectedBiayaMotor(null); setBiayaSearch(""); setBiayaNominal(0); setBiayaKet("");
     fetchAllData();
   };
 
@@ -220,10 +259,25 @@ export default function AdminPage() {
 
   const handleAddModalRecord = async (e: React.FormEvent) => {
     e.preventDefault();
-    const nom = Number(mNominal) || 0;
-    if (nom <= 0) return;
-    await supabase.from("catatan_modal").insert([{ tanggal: mTanggal, jenis: mJenis, keterangan: mKet, nominal: nom }]);
-    setMKet(""); setMNominal("");
+    if (mNominal <= 0) return;
+    await supabase.from("catatan_modal").insert([{ tanggal: mTanggal, jenis: mJenis, keterangan: mKet, nominal: mNominal }]);
+    setMKet(""); setMNominal(0);
+    fetchAllData();
+  };
+
+  const handleAddPiutangUang = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (puNominal <= 0) return;
+    await supabase.from("piutang_uang").insert([{ tanggal: puTanggal, nama: puNama, keterangan: puKet, nominal: puNominal, dibayar: 0 }]);
+    setPuNama(""); setPuKet(""); setPuNominal(0);
+    fetchAllData();
+  };
+
+  const handleAddPengeluaran = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (outNominal <= 0) return;
+    await supabase.from("pengeluaran").insert([{ tanggal: outTanggal, keterangan: outKet, nominal: outNominal }]);
+    setOutKet(""); setOutNominal(0);
     fetchAllData();
   };
   const rp = (n: number) => "Rp " + (Number(n) || 0).toLocaleString("id-ID");
@@ -236,25 +290,26 @@ export default function AdminPage() {
   const labaBersih = (m: Motor) => (m.status === "Terjual" ? (Number(m.harga_jual) || 0) - hargaJadi(m) : 0);
   const sisaUtang = (m: Motor) => Math.max(0, (Number(m.harga_beli) || 0) - (Number(m.nominal_pembelian) || 0));
   const sisaPiutang = (m: Motor) => (m.status === "Terjual" ? Math.max(0, (Number(m.harga_jual) || 0) - (Number(m.jumlah_bayar) || 0)) : 0);
+  const sisaPiutangUang = (p: PiutangUang) => Math.max(0, (Number(p.nominal) || 0) - (Number(p.dibayar) || 0));
 
   const stockMotors = useMemo(() => motors.filter((m) => m.status === "Ready" || m.status === "Titipan"), [motors]);
   const totalModalAktif = useMemo(() => modalList.reduce((acc, item) => acc + (item.jenis === "Tambah" ? Number(item.nominal) : -Number(item.nominal)), 0), [modalList]);
   const totalNilaiStock = useMemo(() => stockMotors.reduce((a, m) => a + hargaJadi(m), 0), [stockMotors]);
   const totalPiutangMotor = useMemo(() => motors.reduce((a, m) => a + sisaPiutang(m), 0), [motors]);
+  const totalPiutangUangAktif = useMemo(() => piutangUangList.reduce((a, p) => a + sisaPiutangUang(p), 0), [piutangUangList]);
   const totalUtangBeli = useMemo(() => motors.reduce((a, m) => a + sisaUtang(m), 0), [motors]);
+  const totalPengeluaran = useMemo(() => pengeluaranList.reduce((a, o) => a + (Number(o.nominal) || 0), 0), [pengeluaranList]);
 
   const handleSavePerputaran = async (e: React.FormEvent) => {
     e.preventDefault();
-    const pu = Number(pPiutangUang) || 0;
-    const cash = Number(pCash) || 0;
-    const bank = Number(pBank) || 0;
-    const hasil = (totalNilaiStock + totalPiutangMotor + pu + cash + bank - totalUtangBeli) - totalModalAktif;
+    const puTotal = totalPiutangUangAktif + pPiutangUang;
+    const hasil = (totalNilaiStock + totalPiutangMotor + puTotal + pCash + pBank - totalUtangBeli) - totalModalAktif;
     await supabase.from("perkembangan_modal").insert([{
       tanggal: pTanggal, stock_motor: totalNilaiStock, piutang_motor: totalPiutangMotor,
-      piutang_uang: pu, uang_cash: cash, uang_bank: bank, utang: totalUtangBeli,
+      piutang_uang: puTotal, uang_cash: pCash, uang_bank: pBank, utang: totalUtangBeli,
       total_modal: totalModalAktif, hasil,
     }]);
-    setPPiutangUang(""); setPCash(""); setPBank("");
+    setPPiutangUang(0); setPCash(0); setPBank(0);
     fetchAllData();
   };
 
@@ -382,6 +437,7 @@ export default function AdminPage() {
     { id: "lama", label: "Stok >30hr" },
     { id: "piutang", label: "Piutang & Utang" },
     { id: "pembiayaan", label: "Pembiayaan" },
+    { id: "pengeluaran", label: "Pengeluaran" },
     { id: "modal", label: "Catatan Modal" },
     { id: "perputaran", label: "Perputaran Modal" },
     { id: "laporan", label: "Laporan Bulanan" },
@@ -416,16 +472,16 @@ export default function AdminPage() {
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-3">
               <div className={"p-3.5 rounded-2xl border " + cardBg}>
-                <div className="text-xs text-slate-400">Laba Bersih (Terjual)</div>
-                <div className="text-base font-bold text-emerald-500 mt-1">{rp(motors.filter((m) => m.status === "Terjual").reduce((a, m) => a + labaBersih(m), 0))}</div>
+                <div className="text-xs text-slate-400">Laba Bersih (Terjual - Ops)</div>
+                <div className="text-base font-bold text-emerald-500 mt-1">{rp(motors.filter((m) => m.status === "Terjual").reduce((a, m) => a + labaBersih(m), 0) - totalPengeluaran)}</div>
               </div>
               <div className={"p-3.5 rounded-2xl border " + cardBg}>
                 <div className="text-xs text-slate-400">Modal Stock Aktif ({stockMotors.length})</div>
                 <div className="text-base font-bold text-sky-500 mt-1">{rp(totalNilaiStock)}</div>
               </div>
               <div className={"p-3.5 rounded-2xl border " + cardBg}>
-                <div className="text-xs text-slate-400">Total Piutang Motor</div>
-                <div className="text-base font-bold text-amber-500 mt-1">{rp(totalPiutangMotor)}</div>
+                <div className="text-xs text-slate-400">Piutang Motor + Uang</div>
+                <div className="text-base font-bold text-amber-500 mt-1">{rp(totalPiutangMotor + totalPiutangUangAktif)}</div>
               </div>
               <div className={"p-3.5 rounded-2xl border " + cardBg}>
                 <div className="text-xs text-slate-400">Saldo Catatan Modal</div>
@@ -441,6 +497,35 @@ export default function AdminPage() {
                 <button onClick={() => setActiveTab("perputaran")} className={"px-3 py-1.5 rounded-xl text-xs text-amber-500 font-semibold " + inputBg}>Detail</button>
               </div>
             )}
+          </div>
+        )}
+
+        {activeTab === "pengeluaran" && (
+          <div className="space-y-4">
+            <div className={"p-4 rounded-2xl border flex justify-between items-center " + cardBg}>
+              <span className="text-sm text-slate-400">Total Pengeluaran Operasional</span>
+              <span className="text-lg font-bold text-rose-500">{rp(totalPengeluaran)}</span>
+            </div>
+            <form onSubmit={handleAddPengeluaran} className={"p-4 rounded-2xl border space-y-2.5 text-xs " + cardBg}>
+              <div className="font-bold text-sm text-amber-500">Catat Pengeluaran Showroom</div>
+              <input type="date" value={outTanggal} onChange={(e) => setOutTanggal(e.target.value)} className={"w-full p-2.5 rounded-xl border " + inputBg} required />
+              <input placeholder="Keterangan (listrik, kopi, bensin, gaji, dll)..." value={outKet} onChange={(e) => setOutKet(e.target.value)} className={"w-full p-2.5 rounded-xl border " + inputBg} required />
+              <div className="flex gap-2">
+                <input type="text" inputMode="numeric" placeholder="Nominal (Rp)" value={fmtNum(outNominal)} onChange={(e) => setOutNominal(parseNum(e.target.value))} className={"flex-1 p-2.5 rounded-xl border " + inputBg} required />
+                <button className="px-4 py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold">Simpan</button>
+              </div>
+            </form>
+            <div className="space-y-2">
+              {pengeluaranList.map((o) => (
+                <div key={o.id} className={"p-3.5 rounded-2xl border flex justify-between items-center " + cardBg}>
+                  <div>
+                    <div className="font-semibold text-sm">{o.keterangan}</div>
+                    <div className="text-xs text-slate-400">{o.tanggal}</div>
+                  </div>
+                  <div className="font-bold text-sm text-rose-500">- {rp(o.nominal)}</div>
+                </div>
+              ))}
+            </div>
           </div>
         )}
 
@@ -461,7 +546,7 @@ export default function AdminPage() {
               </div>
               <input placeholder="Nama penyetor / keterangan modal..." value={mKet} onChange={(e) => setMKet(e.target.value)} className={"w-full p-2.5 rounded-xl border " + inputBg} required />
               <div className="flex gap-2">
-                <input type="number" placeholder="Nominal (Rp)" value={mNominal} onChange={(e) => setMNominal(e.target.value)} className={"flex-1 p-2.5 rounded-xl border " + inputBg} required />
+                <input type="text" inputMode="numeric" placeholder="Nominal (Rp)" value={fmtNum(mNominal)} onChange={(e) => setMNominal(parseNum(e.target.value))} className={"flex-1 p-2.5 rounded-xl border " + inputBg} required />
                 <button className="px-4 py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold">Simpan</button>
               </div>
             </form>
@@ -486,14 +571,14 @@ export default function AdminPage() {
             <form onSubmit={handleSavePerputaran} className={"p-4 rounded-2xl border space-y-3 text-xs " + cardBg}>
               <div className="font-bold text-sm text-amber-500">Hitung & Simpan Perkembangan Modal</div>
               <div className="grid grid-cols-2 gap-2">
-                <label>Tanggal<input type="date" value={pTanggal} onChange={(e) => setPTanggal(e.target.value)} className={"w-full p-2 rounded-xl border mt-1 " + inputBg} required /></label>
-                <label>Stock Motor (Otomatis)<input value={rp(totalNilaiStock)} disabled className={"w-full p-2 rounded-xl border text-sky-500 font-bold mt-1 " + inputBg} /></label>
-                <label>Piutang Motor (Otomatis)<input value={rp(totalPiutangMotor)} disabled className={"w-full p-2 rounded-xl border text-amber-500 font-bold mt-1 " + inputBg} /></label>
-                <label>Utang Beli (Otomatis)<input value={rp(totalUtangBeli)} disabled className={"w-full p-2 rounded-xl border text-rose-500 font-bold mt-1 " + inputBg} /></label>
-                <label>Piutang Uang (Dipinjamkan)<input type="number" placeholder="0" value={pPiutangUang} onChange={(e) => setPPiutangUang(e.target.value)} className={"w-full p-2 rounded-xl border mt-1 " + inputBg} /></label>
-                <label>Uang Cash<input type="number" placeholder="0" value={pCash} onChange={(e) => setPCash(e.target.value)} className={"w-full p-2 rounded-xl border mt-1 " + inputBg} /></label>
-                <label>Uang di Bank<input type="number" placeholder="0" value={pBank} onChange={(e) => setPBank(e.target.value)} className={"w-full p-2 rounded-xl border mt-1 " + inputBg} /></label>
-                <label>Total Modal (Otomatis)<input value={rp(totalModalAktif)} disabled className={"w-full p-2 rounded-xl border text-purple-500 font-bold mt-1 " + inputBg} /></label>
+                <div>Tanggal<input type="date" value={pTanggal} onChange={(e) => setPTanggal(e.target.value)} className={"w-full p-2 rounded-xl border mt-1 " + inputBg} required /></div>
+                <div>Stock Motor (Otomatis)<input value={rp(totalNilaiStock)} disabled className={"w-full p-2 rounded-xl border text-sky-500 font-bold mt-1 " + inputBg} /></div>
+                <div>Piutang Motor (Otomatis)<input value={rp(totalPiutangMotor)} disabled className={"w-full p-2 rounded-xl border text-amber-500 font-bold mt-1 " + inputBg} /></div>
+                <div>Utang Beli (Otomatis)<input value={rp(totalUtangBeli)} disabled className={"w-full p-2 rounded-xl border text-rose-500 font-bold mt-1 " + inputBg} /></div>
+                <div>Piutang Uang ({rp(totalPiutangUangAktif)} + tambahan)<input type="text" inputMode="numeric" placeholder="Tambahan kasbon..." value={fmtNum(pPiutangUang)} onChange={(e) => setPPiutangUang(parseNum(e.target.value))} className={"w-full p-2 rounded-xl border mt-1 " + inputBg} /></div>
+                <div>Uang Cash<input type="text" inputMode="numeric" placeholder="Nominal cash..." value={fmtNum(pCash)} onChange={(e) => setPCash(parseNum(e.target.value))} className={"w-full p-2 rounded-xl border mt-1 " + inputBg} /></div>
+                <div>Uang di Bank<input type="text" inputMode="numeric" placeholder="Saldo bank..." value={fmtNum(pBank)} onChange={(e) => setPBank(parseNum(e.target.value))} className={"w-full p-2 rounded-xl border mt-1 " + inputBg} /></div>
+                <div>Total Modal (Otomatis)<input value={rp(totalModalAktif)} disabled className={"w-full p-2 rounded-xl border text-purple-500 font-bold mt-1 " + inputBg} /></div>
               </div>
               <button className="w-full py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-sm">Simpan Perkembangan Modal</button>
             </form>
@@ -545,6 +630,37 @@ export default function AdminPage() {
           </div>
         )}
 
+        {activeTab === "piutang" && (
+          <div className="space-y-4">
+            <form onSubmit={handleAddPiutangUang} className={"p-4 rounded-2xl border space-y-2.5 text-xs " + cardBg}>
+              <div className="flex justify-between items-center">
+                <span className="font-bold text-sm text-amber-500">Catat Piutang Uang (Kasbon / Pinjaman)</span>
+                <span className="font-bold text-amber-500">{rp(totalPiutangUangAktif)}</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <input placeholder="Nama peminjam..." value={puNama} onChange={(e) => setPuNama(e.target.value)} className={"p-2.5 rounded-xl border " + inputBg} required />
+                <input type="date" value={puTanggal} onChange={(e) => setPuTanggal(e.target.value)} className={"p-2.5 rounded-xl border " + inputBg} required />
+              </div>
+              <input placeholder="Keterangan pinjaman..." value={puKet} onChange={(e) => setPuKet(e.target.value)} className={"w-full p-2.5 rounded-xl border " + inputBg} />
+              <div className="flex gap-2">
+                <input type="text" inputMode="numeric" placeholder="Nominal pinjaman (Rp)" value={fmtNum(puNominal)} onChange={(e) => setPuNominal(parseNum(e.target.value))} className={"flex-1 p-2.5 rounded-xl border " + inputBg} required />
+                <button className="px-4 py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold">Simpan</button>
+              </div>
+            </form>
+
+            {piutangUangList.filter((p) => sisaPiutangUang(p) > 0).map((p) => (
+              <div key={p.id} className={"p-3.5 rounded-2xl border flex justify-between items-center " + cardBg}>
+                <div>
+                  <div className="font-bold text-sm">{p.nama} <span className="text-xs font-normal text-slate-400">({p.tanggal})</span></div>
+                  <div className="text-xs text-slate-400">{p.keterangan || "Pinjaman uang"} • Sisa: <b className="text-amber-500">{rp(sisaPiutangUang(p))}</b></div>
+                </div>
+                <button onClick={() => { setPayModal({ item: p, type: "piutang_uang" }); setPayAmount(0); }} className="px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs">
+                  Bayar / Cicil
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
         {["utama", "masuk", "keluar", "stock", "lama", "piutang"].includes(activeTab) && (
           <div className="space-y-3">
             <div className="flex flex-wrap gap-2">
@@ -572,6 +688,7 @@ export default function AdminPage() {
                 </button>
               )}
             </div>
+
             {activeTab === "stock" && (
               <div className={"p-3.5 rounded-2xl border flex justify-between items-center text-sm font-bold " + cardBg}>
                 <span>TOTAL STOCK ({filteredMotors.length} Unit)</span>
@@ -607,9 +724,21 @@ export default function AdminPage() {
                           <div><span className="text-slate-400">Keluar ({m.tanggal_keluar || "-"}):</span> {m.status === "Terjual" ? <><b>{m.jual_ke || "-"}</b> ({rp(m.harga_jual)})</> : <span className="text-slate-400 italic">Belum terjual</span>}</div>
                         </div>
                         {(sisaPiutang(m) > 0 || sisaUtang(m) > 0) && (
-                          <div className="text-[11px] pt-1 flex flex-wrap gap-3">
-                            {sisaPiutang(m) > 0 && <span className="text-amber-500 font-semibold">Sisa Piutang: {rp(sisaPiutang(m))}</span>}
-                            {sisaUtang(m) > 0 && <span className="text-rose-500 font-semibold">Sisa Utang Beli: {rp(sisaUtang(m))}</span>}
+                          <div className="text-[11px] pt-1 flex items-center justify-between gap-2">
+                            <div>
+                              {sisaPiutang(m) > 0 && <span className="text-amber-500 font-semibold">Sisa Piutang: {rp(sisaPiutang(m))}</span>}
+                              {sisaUtang(m) > 0 && <span className="text-rose-500 font-semibold">Sisa Utang Beli: {rp(sisaUtang(m))}</span>}
+                            </div>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setPayModal({ item: m, type: sisaPiutang(m) > 0 ? "piutang" : "utang" });
+                                setPayAmount(0);
+                              }}
+                              className="px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 font-bold text-[11px]"
+                            >
+                              Bayar / Cicil
+                            </button>
                           </div>
                         )}
                       </div>
@@ -676,8 +805,8 @@ export default function AdminPage() {
             </div>
             <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-700/40">
               <button onClick={() => { setEditingId(detailMotor.id); setFormData({ ...emptyForm, ...detailMotor }); setDetailMotor(null); setShowModal(true); }} className="flex-1 py-2 rounded-xl bg-sky-600 text-white font-bold">Edit Lengkap</button>
-              {sisaPiutang(detailMotor) > 0 && <button onClick={() => { setPayModal({ motor: detailMotor, type: "piutang" }); setDetailMotor(null); }} className="flex-1 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold">Bayar Piutang</button>}
-              {sisaUtang(detailMotor) > 0 && <button onClick={() => { setPayModal({ motor: detailMotor, type: "utang" }); setDetailMotor(null); }} className="flex-1 py-2 rounded-xl bg-rose-600 text-white font-bold">Bayar Utang</button>}
+              {sisaPiutang(detailMotor) > 0 && <button onClick={() => { setPayModal({ item: detailMotor, type: "piutang" }); setPayAmount(0); setDetailMotor(null); }} className="flex-1 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold">Bayar Piutang</button>}
+              {sisaUtang(detailMotor) > 0 && <button onClick={() => { setPayModal({ item: detailMotor, type: "utang" }); setPayAmount(0); setDetailMotor(null); }} className="flex-1 py-2 rounded-xl bg-rose-600 text-white font-bold">Bayar Utang</button>}
               <button onClick={() => handleDeleteMotor(detailMotor.id)} className="px-3 py-2 rounded-xl bg-rose-600/20 text-rose-500 font-bold">Hapus</button>
             </div>
           </div>
@@ -687,10 +816,10 @@ export default function AdminPage() {
       {payModal && (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
           <form onSubmit={handlePayInstallment} className={"border rounded-2xl p-4 w-full max-w-sm space-y-3 text-xs " + cardBg}>
-            <div className="font-bold text-base text-amber-500">{payModal.type === "piutang" ? "Terima Cicilan Piutang" : "Bayar Utang Pembelian"}</div>
-            <div>Unit: <b>{payModal.motor.nama_motor} ({payModal.motor.no_polisi})</b></div>
-            <div>Sisa saat ini: <b className="text-rose-500">{rp(payModal.type === "piutang" ? sisaPiutang(payModal.motor) : sisaUtang(payModal.motor))}</b></div>
-            <input type="number" placeholder="Nominal pembayaran (Rp)" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} className={"w-full p-2.5 rounded-xl border " + inputBg} required />
+            <div className="font-bold text-base text-amber-500">{payModal.type === "piutang" ? "Terima Cicilan Piutang Motor" : payModal.type === "piutang_uang" ? "Terima Cicilan Piutang Uang" : "Bayar Utang Pembelian"}</div>
+            <div>{payModal.type === "piutang_uang" ? payModal.item.nama : payModal.item.nama_motor + " (" + payModal.item.no_polisi + ")"}</div>
+            <div>Sisa saat ini: <b className="text-rose-500">{rp(payModal.type === "piutang" ? sisaPiutang(payModal.item) : payModal.type === "piutang_uang" ? sisaPiutangUang(payModal.item) : sisaUtang(payModal.item))}</b></div>
+            <input type="text" inputMode="numeric" placeholder="Nominal pembayaran (Rp)" value={fmtNum(payAmount)} onChange={(e) => setPayAmount(parseNum(e.target.value))} className={"w-full p-2.5 rounded-xl border " + inputBg} required />
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setPayModal(null)} className={"px-4 py-2 rounded-xl " + inputBg}>Batal</button>
               <button type="submit" className="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold">Potong Saldo</button>
@@ -712,7 +841,7 @@ export default function AdminPage() {
               ))}
             </div>
             <input type="date" value={biayaTanggal} onChange={(e) => setBiayaTanggal(e.target.value)} className={"w-full p-2.5 rounded-xl border " + inputBg} required />
-            <input type="number" placeholder="Nominal Biaya (Rp)" value={biayaNominal} onChange={(e) => setBiayaNominal(e.target.value)} className={"w-full p-2.5 rounded-xl border " + inputBg} required />
+            <input type="text" inputMode="numeric" placeholder="Nominal Biaya (Rp)" value={fmtNum(biayaNominal)} onChange={(e) => setBiayaNominal(parseNum(e.target.value))} className={"w-full p-2.5 rounded-xl border " + inputBg} required />
             <input placeholder="Keterangan biaya..." value={biayaKet} onChange={(e) => setBiayaKet(e.target.value)} className={"w-full p-2.5 rounded-xl border " + inputBg} required />
             <div className="flex justify-end gap-2">
               <button type="button" onClick={() => setShowBiayaModal(false)} className={"px-4 py-2 rounded-xl " + inputBg}>Batal</button>
@@ -782,12 +911,12 @@ export default function AdminPage() {
                     <div>Warna<input value={formData.warna} onChange={(e) => setFormData({ ...formData, warna: e.target.value })} className={"w-full p-2 rounded border mt-1 " + inputBg} /></div>
                     <div>Tahun<input value={formData.tahun} onChange={(e) => setFormData({ ...formData, tahun: e.target.value })} className={"w-full p-2 rounded border mt-1 " + inputBg} /></div>
                     <div>No. Polisi<input value={formData.no_polisi} onChange={(e) => setFormData({ ...formData, no_polisi: e.target.value })} className={"w-full p-2 rounded border mt-1 uppercase " + inputBg} required /></div>
-                    <div>Harga Tawar<input type="number" value={formData.harga_tawar} onChange={(e) => setFormData({ ...formData, harga_tawar: Number(e.target.value) })} className={"w-full p-2 rounded border mt-1 " + inputBg} /></div>
+                    <div>Harga Tawar<input type="text" inputMode="numeric" placeholder="Nominal..." value={fmtNum(formData.harga_tawar)} onChange={(e) => setFormData({ ...formData, harga_tawar: parseNum(e.target.value) })} className={"w-full p-2 rounded border mt-1 " + inputBg} /></div>
                     <div>Tgl Masuk<input type="date" value={formData.tanggal_masuk} onChange={(e) => setFormData({ ...formData, tanggal_masuk: e.target.value })} className={"w-full p-2 rounded border mt-1 " + inputBg} /></div>
                     <div>Beli Dari<input value={formData.beli_dari} onChange={(e) => setFormData({ ...formData, beli_dari: e.target.value })} className={"w-full p-2 rounded border mt-1 " + inputBg} /></div>
                     <div className="col-span-2">Alamat Penjual<input value={formData.alamat_penjual} onChange={(e) => setFormData({ ...formData, alamat_penjual: e.target.value })} className={"w-full p-2 rounded border mt-1 " + inputBg} /></div>
-                    <div>Harga Beli<input type="number" value={formData.harga_beli} onChange={(e) => { const v = Number(e.target.value); setFormData({ ...formData, harga_beli: v, nominal_pembelian: v }); }} className={"w-full p-2 rounded border mt-1 " + inputBg} /></div>
-                    <div>Nominal Bayar Beli<input type="number" value={formData.nominal_pembelian} onChange={(e) => setFormData({ ...formData, nominal_pembelian: Number(e.target.value) })} className={"w-full p-2 rounded border mt-1 " + inputBg} /></div>
+                    <div>Harga Beli<input type="text" inputMode="numeric" placeholder="Nominal..." value={fmtNum(formData.harga_beli)} onChange={(e) => { const v = parseNum(e.target.value); setFormData({ ...formData, harga_beli: v, nominal_pembelian: v }); }} className={"w-full p-2 rounded border mt-1 " + inputBg} /></div>
+                    <div>Nominal Bayar Beli<input type="text" inputMode="numeric" placeholder="Nominal..." value={fmtNum(formData.nominal_pembelian)} onChange={(e) => setFormData({ ...formData, nominal_pembelian: parseNum(e.target.value) })} className={"w-full p-2 rounded border mt-1 " + inputBg} /></div>
                   </>
                 )}
 
@@ -797,8 +926,8 @@ export default function AdminPage() {
                     <div>Jual Ke<input value={formData.jual_ke} onChange={(e) => setFormData({ ...formData, jual_ke: e.target.value })} className={"w-full p-2 rounded border mt-1 " + inputBg} required /></div>
                     <div>No HP Pembeli<input value={formData.no_hp_pembeli} onChange={(e) => setFormData({ ...formData, no_hp_pembeli: e.target.value })} className={"w-full p-2 rounded border mt-1 " + inputBg} /></div>
                     <div>Alamat Pembeli<input value={formData.alamat_pembeli} onChange={(e) => setFormData({ ...formData, alamat_pembeli: e.target.value })} className={"w-full p-2 rounded border mt-1 " + inputBg} /></div>
-                    <div>Harga Jual<input type="number" value={formData.harga_jual} onChange={(e) => { const v = Number(e.target.value); setFormData({ ...formData, harga_jual: v, jumlah_bayar: v }); }} className={"w-full p-2 rounded border mt-1 " + inputBg} required /></div>
-                    <div>Jumlah Bayar (DP)<input type="number" value={formData.jumlah_bayar} onChange={(e) => setFormData({ ...formData, jumlah_bayar: Number(e.target.value) })} className={"w-full p-2 rounded border mt-1 " + inputBg} /></div>
+                    <div>Harga Jual<input type="text" inputMode="numeric" placeholder="Nominal..." value={fmtNum(formData.harga_jual)} onChange={(e) => { const v = parseNum(e.target.value); setFormData({ ...formData, harga_jual: v, jumlah_bayar: v }); }} className={"w-full p-2 rounded border mt-1 " + inputBg} required /></div>
+                    <div>Jumlah Bayar (DP)<input type="text" inputMode="numeric" placeholder="Nominal..." value={fmtNum(formData.jumlah_bayar)} onChange={(e) => setFormData({ ...formData, jumlah_bayar: parseNum(e.target.value) })} className={"w-full p-2 rounded border mt-1 " + inputBg} /></div>
                   </>
                 )}
               </div>
