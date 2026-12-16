@@ -4,7 +4,7 @@ import React, { useState, useEffect, useMemo, useRef } from "react";
 import { createClient } from "@supabase/supabase-js";
 import {
   Sun, Moon, LogOut, Plus, Search, Upload, Download,
-  Edit2, Trash2, X, Wallet, TrendingUp
+  Trash2, X
 } from "lucide-react";
 
 const SUPABASE_HOST = "eumtntpobiuflvcbkgdr";
@@ -85,7 +85,6 @@ export default function AdminPage() {
   const [pembiayaanList, setPembiayaanList] = useState<Pembiayaan[]>([]);
   const [modalList, setModalList] = useState<CatatanModal[]>([]);
   const [perputaranList, setPerputaranList] = useState<PerkembanganModal[]>([]);
-  const [loadingData, setLoadingData] = useState(false);
 
   const [activeTab, setActiveTab] = useState<string>("utama");
   const [searchQuery, setSearchQuery] = useState("");
@@ -133,7 +132,6 @@ export default function AdminPage() {
   }, []);
 
   const fetchAllData = async () => {
-    setLoadingData(true);
     const [mRes, pRes, modRes, perpRes] = await Promise.all([
       supabase.from("motor").select("*").order("tanggal_masuk", { ascending: false }).order("created_at", { ascending: false }),
       supabase.from("pembiayaan").select("*").order("tanggal", { ascending: false }),
@@ -144,7 +142,6 @@ export default function AdminPage() {
     if (pRes.data) setPembiayaanList(pRes.data as Pembiayaan[]);
     if (modRes.data) setModalList(modRes.data as CatatanModal[]);
     if (perpRes.data) setPerputaranList(perpRes.data as PerkembanganModal[]);
-    setLoadingData(false);
   };
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -267,7 +264,7 @@ export default function AdminPage() {
     const blob = new Blob([[headers.join(","), ...rows].join("\n")], { type: "text/csv" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `backup_sanjaya_motor_${new Date().toISOString().slice(0, 10)}.csv`;
+    a.download = "backup_sanjaya_motor_" + new Date().toISOString().slice(0, 10) + ".csv";
     a.click();
   };
 
@@ -295,7 +292,7 @@ export default function AdminPage() {
         if (!v) return null;
         if (/^\d{4}-\d{2}-\d{2}$/.test(v.trim())) return v.trim();
         const p = v.trim().split(/[-/]/);
-        return (p.length === 3 && p[2].length === 4) ? `${p[2]}-${p[1].padStart(2, "0")}-${p[0].padStart(2, "0")}` : null;
+        return (p.length === 3 && p[2].length === 4) ? p[2] + "-" + p[1].padStart(2, "0") + "-" + p[0].padStart(2, "0") : null;
       };
       const headers = parseCSVLine(lines[0]).map((h) => h.toLowerCase());
       if (headers.includes("keterangan") && !headers.includes("tanggal masuk")) {
@@ -309,7 +306,7 @@ export default function AdminPage() {
           return { motor_id: target?.id || null, no_polisi: plat, tanggal: tgl, nominal: nom, keterangan: get("keterangan") };
         }).filter(Boolean);
         const { error } = await supabase.from("pembiayaan").insert(pRecords);
-        if (error) alert("Gagal: " + error.message); else { alert(`Sukses impor ${pRecords.length} pembiayaan!`); fetchAllData(); }
+        if (error) alert("Gagal: " + error.message); else { alert("Sukses impor " + pRecords.length + " pembiayaan!"); fetchAllData(); }
         e.target.value = ""; return;
       }
       const records = lines.slice(1).map((line) => {
@@ -377,7 +374,7 @@ export default function AdminPage() {
     );
   }
 
-    const tabs = [
+  const tabs = [
     { id: "utama", label: "Utama" },
     { id: "masuk", label: "Motor Masuk" },
     { id: "keluar", label: "Motor Keluar" },
@@ -390,26 +387,25 @@ export default function AdminPage() {
     { id: "laporan", label: "Laporan Bulanan" },
   ];
 
-      const cardBg = darkMode
-    ? "bg-slate-900 border-slate-800 text-white"
-    : "bg-white border-slate-300 text-slate-900 shadow-sm";
+  const cardBg = darkMode ? "bg-slate-900 border-slate-800 text-white" : "bg-white border-slate-300 text-slate-900 shadow-sm";
+  const inputBg = darkMode ? "bg-slate-800 border-slate-700 text-white" : "bg-slate-100 border-slate-300 text-slate-900";
 
   return (
     <div className={darkMode ? "min-h-screen bg-slate-950 text-slate-100 pb-20" : "min-h-screen bg-slate-100 text-slate-900 pb-20"}>
-      <header className={`sticky top-0 z-20 px-4 py-3 border-b flex items-center justify-between gap-2 ${darkMode ? "border-slate-800 bg-slate-900 text-white" : "border-slate-300 bg-white text-slate-900"}`}>
+      <header className={"sticky top-0 z-20 px-4 py-3 border-b flex items-center justify-between gap-2 " + (darkMode ? "border-slate-800 bg-slate-900 text-white" : "border-slate-300 bg-white text-slate-900")}>
         <div className="font-bold text-amber-500 text-sm">SANJAYA MOTOR SPORT</div>
         <div className="flex items-center gap-1.5">
           <input ref={fileInputRef} type="file" accept=".csv" onChange={handleImportCSV} className="hidden" />
           <button onClick={() => fileInputRef.current?.click()} className="px-2 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold flex items-center gap-1"><Upload className="w-3.5 h-3.5" /> CSV</button>
           <button onClick={handleBackupCSV} className="px-2 py-1.5 rounded-lg bg-sky-600 text-white text-xs font-semibold flex items-center gap-1"><Download className="w-3.5 h-3.5" /> Backup</button>
-          <button onClick={() => setDarkMode(!darkMode)} className={`p-1.5 rounded-lg ${darkMode ? "bg-slate-800" : "bg-slate-200"}`}>{darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-700" />}</button>
+          <button onClick={() => setDarkMode(!darkMode)} className={"p-1.5 rounded-lg " + (darkMode ? "bg-slate-800" : "bg-slate-200")}>{darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-700" />}</button>
           <button onClick={() => supabase.auth.signOut()} className="p-1.5 rounded-lg bg-rose-600/90 text-white"><LogOut className="w-4 h-4" /></button>
         </div>
       </header>
 
-      <div className={`flex overflow-x-auto gap-2 px-4 py-3 border-b ${darkMode ? "bg-slate-900/70 border-slate-800" : "bg-white border-slate-300"}`}>
+      <div className={"flex overflow-x-auto gap-2 px-4 py-3 border-b " + (darkMode ? "bg-slate-900/70 border-slate-800" : "bg-white border-slate-300")}>
         {tabs.map((t) => (
-          <button key={t.id} onClick={() => setActiveTab(t.id)} className={`px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap ${activeTab === t.id ? "bg-amber-500 text-slate-950" : darkMode ? "bg-slate-800 text-slate-300" : "bg-slate-200 text-slate-700"}`}>
+          <button key={t.id} onClick={() => setActiveTab(t.id)} className={"px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap " + (activeTab === t.id ? "bg-amber-500 text-slate-950" : darkMode ? "bg-slate-800 text-slate-300" : "bg-slate-200 text-slate-700")}>
             {t.label}
           </button>
         ))}
@@ -419,29 +415,30 @@ export default function AdminPage() {
         {activeTab === "utama" && (
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-3">
-              <div className={`p-3.5 rounded-2xl border ${cardBg}`}>
+              <div className={"p-3.5 rounded-2xl border " + cardBg}>
                 <div className="text-xs text-slate-400">Laba Bersih (Terjual)</div>
                 <div className="text-base font-bold text-emerald-500 mt-1">{rp(motors.filter((m) => m.status === "Terjual").reduce((a, m) => a + labaBersih(m), 0))}</div>
               </div>
-              <div className={`p-3.5 rounded-2xl border ${cardBg}`}>
+              <div className={"p-3.5 rounded-2xl border " + cardBg}>
                 <div className="text-xs text-slate-400">Modal Stock Aktif ({stockMotors.length})</div>
                 <div className="text-base font-bold text-sky-500 mt-1">{rp(totalNilaiStock)}</div>
               </div>
-              <div className={`p-3.5 rounded-2xl border ${cardBg}`}>
+              <div className={"p-3.5 rounded-2xl border " + cardBg}>
                 <div className="text-xs text-slate-400">Total Piutang Motor</div>
                 <div className="text-base font-bold text-amber-500 mt-1">{rp(totalPiutangMotor)}</div>
               </div>
-              <div className={`p-3.5 rounded-2xl border ${cardBg}`}>
+              <div className={"p-3.5 rounded-2xl border " + cardBg}>
                 <div className="text-xs text-slate-400">Saldo Catatan Modal</div>
                 <div className="text-base font-bold text-purple-500 mt-1">{rp(totalModalAktif)}</div>
               </div>
             </div>
-              <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 text-white flex justify-between items-center">
+            {perputaranList[0] && (
+              <div className={"p-4 rounded-2xl border flex justify-between items-center " + cardBg}>
                 <div>
                   <div className="text-xs text-slate-400">Perkembangan Modal Terakhir ({perputaranList[0].tanggal})</div>
-                  <div className={`text-lg font-bold ${perputaranList[0].hasil >= 0 ? "text-emerald-400" : "text-rose-400"}`}>{rp(perputaranList[0].hasil)}</div>
+                  <div className={"text-lg font-bold " + (perputaranList[0].hasil >= 0 ? "text-emerald-500" : "text-rose-500")}>{rp(perputaranList[0].hasil)}</div>
                 </div>
-                <button onClick={() => setActiveTab("perputaran")} className="px-3 py-1.5 rounded-xl bg-slate-800 text-xs text-amber-400 font-semibold">Detail</button>
+                <button onClick={() => setActiveTab("perputaran")} className={"px-3 py-1.5 rounded-xl text-xs text-amber-500 font-semibold " + inputBg}>Detail</button>
               </div>
             )}
           </div>
@@ -449,33 +446,33 @@ export default function AdminPage() {
 
         {activeTab === "modal" && (
           <div className="space-y-4">
-            <div className="p-4 rounded-2xl bg-slate-900 border border-slate-800 text-white flex justify-between items-center">
+            <div className={"p-4 rounded-2xl border flex justify-between items-center " + cardBg}>
               <span className="text-sm text-slate-400">Total Saldo Modal</span>
-              <span className="text-lg font-bold text-amber-400">{rp(totalModalAktif)}</span>
+              <span className="text-lg font-bold text-amber-500">{rp(totalModalAktif)}</span>
             </div>
-            <form onSubmit={handleAddModalRecord} className="p-4 rounded-2xl bg-slate-900 border border-slate-800 text-white space-y-2.5 text-xs">
-              <div className="font-bold text-sm text-amber-400">Catat Tambah / Pengurangan Modal</div>
+            <form onSubmit={handleAddModalRecord} className={"p-4 rounded-2xl border space-y-2.5 text-xs " + cardBg}>
+              <div className="font-bold text-sm text-amber-500">Catat Tambah / Pengurangan Modal</div>
               <div className="grid grid-cols-2 gap-2">
-                <select value={mJenis} onChange={(e) => setMJenis(e.target.value as any)} className="p-2.5 rounded-xl bg-slate-800 font-semibold">
+                <select value={mJenis} onChange={(e) => setMJenis(e.target.value as any)} className={"p-2.5 rounded-xl border font-semibold " + inputBg}>
                   <option value="Tambah">+ Tambah Modal (Titip)</option>
                   <option value="Kurang">- Pengurangan / Tarik Modal</option>
                 </select>
-                <input type="date" value={mTanggal} onChange={(e) => setMTanggal(e.target.value)} className="p-2.5 rounded-xl bg-slate-800" required />
+                <input type="date" value={mTanggal} onChange={(e) => setMTanggal(e.target.value)} className={"p-2.5 rounded-xl border " + inputBg} required />
               </div>
-              <input placeholder="Nama penyetor / keterangan modal..." value={mKet} onChange={(e) => setMKet(e.target.value)} className="w-full p-2.5 rounded-xl bg-slate-800" required />
+              <input placeholder="Nama penyetor / keterangan modal..." value={mKet} onChange={(e) => setMKet(e.target.value)} className={"w-full p-2.5 rounded-xl border " + inputBg} required />
               <div className="flex gap-2">
-                <input type="number" placeholder="Nominal (Rp)" value={mNominal} onChange={(e) => setMNominal(e.target.value)} className="flex-1 p-2.5 rounded-xl bg-slate-800" required />
+                <input type="number" placeholder="Nominal (Rp)" value={mNominal} onChange={(e) => setMNominal(e.target.value)} className={"flex-1 p-2.5 rounded-xl border " + inputBg} required />
                 <button className="px-4 py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold">Simpan</button>
               </div>
             </form>
             <div className="space-y-2">
               {modalList.map((item) => (
-                <div key={item.id} className="p-3.5 rounded-2xl bg-slate-900 border border-slate-800 text-white flex justify-between items-center">
+                <div key={item.id} className={"p-3.5 rounded-2xl border flex justify-between items-center " + cardBg}>
                   <div>
                     <div className="font-semibold text-sm">{item.keterangan}</div>
                     <div className="text-xs text-slate-400">{item.tanggal} • {item.jenis} Modal</div>
                   </div>
-                  <div className={`font-bold text-sm ${item.jenis === "Tambah" ? "text-emerald-400" : "text-rose-400"}`}>
+                  <div className={"font-bold text-sm " + (item.jenis === "Tambah" ? "text-emerald-500" : "text-rose-500")}>
                     {item.jenis === "Tambah" ? "+" : "-"} {rp(item.nominal)}
                   </div>
                 </div>
@@ -486,28 +483,28 @@ export default function AdminPage() {
 
         {activeTab === "perputaran" && (
           <div className="space-y-4">
-            <form onSubmit={handleSavePerputaran} className="p-4 rounded-2xl bg-slate-900 border border-slate-800 text-white space-y-3 text-xs">
-              <div className="font-bold text-sm text-amber-400">Hitung & Simpan Perkembangan Modal</div>
+            <form onSubmit={handleSavePerputaran} className={"p-4 rounded-2xl border space-y-3 text-xs " + cardBg}>
+              <div className="font-bold text-sm text-amber-500">Hitung & Simpan Perkembangan Modal</div>
               <div className="grid grid-cols-2 gap-2">
-                <label>Tanggal<input type="date" value={pTanggal} onChange={(e) => setPTanggal(e.target.value)} className="w-full p-2 rounded-xl bg-slate-800 mt-1" required /></label>
-                <label>Stock Motor (Otomatis)<input value={rp(totalNilaiStock)} disabled className="w-full p-2 rounded-xl bg-slate-800/50 text-sky-400 font-bold mt-1" /></label>
-                <label>Piutang Motor (Otomatis)<input value={rp(totalPiutangMotor)} disabled className="w-full p-2 rounded-xl bg-slate-800/50 text-amber-400 font-bold mt-1" /></label>
-                <label>Utang Beli (Otomatis)<input value={rp(totalUtangBeli)} disabled className="w-full p-2 rounded-xl bg-slate-800/50 text-rose-400 font-bold mt-1" /></label>
-                <label>Piutang Uang (Dipinjamkan)<input type="number" placeholder="0" value={pPiutangUang} onChange={(e) => setPPiutangUang(e.target.value)} className="w-full p-2 rounded-xl bg-slate-800 mt-1" /></label>
-                <label>Uang Cash<input type="number" placeholder="0" value={pCash} onChange={(e) => setPCash(e.target.value)} className="w-full p-2 rounded-xl bg-slate-800 mt-1" /></label>
-                <label>Uang di Bank<input type="number" placeholder="0" value={pBank} onChange={(e) => setPBank(e.target.value)} className="w-full p-2 rounded-xl bg-slate-800 mt-1" /></label>
-                <label>Total Modal (Otomatis)<input value={rp(totalModalAktif)} disabled className="w-full p-2 rounded-xl bg-slate-800/50 text-purple-400 font-bold mt-1" /></label>
+                <label>Tanggal<input type="date" value={pTanggal} onChange={(e) => setPTanggal(e.target.value)} className={"w-full p-2 rounded-xl border mt-1 " + inputBg} required /></label>
+                <label>Stock Motor (Otomatis)<input value={rp(totalNilaiStock)} disabled className={"w-full p-2 rounded-xl border text-sky-500 font-bold mt-1 " + inputBg} /></label>
+                <label>Piutang Motor (Otomatis)<input value={rp(totalPiutangMotor)} disabled className={"w-full p-2 rounded-xl border text-amber-500 font-bold mt-1 " + inputBg} /></label>
+                <label>Utang Beli (Otomatis)<input value={rp(totalUtangBeli)} disabled className={"w-full p-2 rounded-xl border text-rose-500 font-bold mt-1 " + inputBg} /></label>
+                <label>Piutang Uang (Dipinjamkan)<input type="number" placeholder="0" value={pPiutangUang} onChange={(e) => setPPiutangUang(e.target.value)} className={"w-full p-2 rounded-xl border mt-1 " + inputBg} /></label>
+                <label>Uang Cash<input type="number" placeholder="0" value={pCash} onChange={(e) => setPCash(e.target.value)} className={"w-full p-2 rounded-xl border mt-1 " + inputBg} /></label>
+                <label>Uang di Bank<input type="number" placeholder="0" value={pBank} onChange={(e) => setPBank(e.target.value)} className={"w-full p-2 rounded-xl border mt-1 " + inputBg} /></label>
+                <label>Total Modal (Otomatis)<input value={rp(totalModalAktif)} disabled className={"w-full p-2 rounded-xl border text-purple-500 font-bold mt-1 " + inputBg} /></label>
               </div>
               <button className="w-full py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-sm">Simpan Perkembangan Modal</button>
             </form>
             <div className="space-y-2">
               {perputaranList.map((p) => (
-                <div key={p.id} onClick={() => setSelectedPerputaran(p)} className="p-3.5 rounded-2xl bg-slate-900 border border-slate-800 text-white flex justify-between items-center cursor-pointer hover:border-amber-500/50">
+                <div key={p.id} onClick={() => setSelectedPerputaran(p)} className={"p-3.5 rounded-2xl border flex justify-between items-center cursor-pointer hover:border-amber-500/50 " + cardBg}>
                   <div>
                     <div className="font-bold text-sm">Tanggal {p.tanggal}</div>
                     <div className="text-xs text-slate-400">Stock {rp(p.stock_motor)} • Modal {rp(p.total_modal)}</div>
                   </div>
-                  <div className={`font-bold text-sm ${p.hasil >= 0 ? "text-emerald-400" : "text-rose-400"}`}>{rp(p.hasil)}</div>
+                  <div className={"font-bold text-sm " + (p.hasil >= 0 ? "text-emerald-500" : "text-rose-500")}>{rp(p.hasil)}</div>
                 </div>
               ))}
             </div>
@@ -526,20 +523,20 @@ export default function AdminPage() {
                 return acc;
               }, {})
             ).map(([plat, list]) => (
-              <div key={plat} className="rounded-2xl bg-slate-900 border border-slate-800 text-white overflow-hidden">
-                <div className="px-4 py-2.5 bg-slate-800/80 flex justify-between items-center text-xs font-bold">
-                  <span className="text-amber-400 font-mono">{plat} ({list.length})</span>
+              <div key={plat} className={"rounded-2xl border overflow-hidden " + cardBg}>
+                <div className={"px-4 py-2.5 flex justify-between items-center text-xs font-bold " + (darkMode ? "bg-slate-800/80" : "bg-slate-200")}>
+                  <span className="text-amber-500 font-mono">{plat} ({list.length})</span>
                   <span>{rp(list.reduce((a, b) => a + Number(b.nominal), 0))}</span>
                 </div>
                 {list.map((p) => (
-                  <div key={p.id} className="px-4 py-2.5 border-t border-slate-800 flex justify-between items-center text-xs">
+                  <div key={p.id} className={"px-4 py-2.5 border-t flex justify-between items-center text-xs " + (darkMode ? "border-slate-800" : "border-slate-200")}>
                     <div>
                       <div className="font-semibold">{p.keterangan}</div>
                       <div className="text-slate-400">{p.tanggal}</div>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className="font-bold text-sky-400">{rp(p.nominal)}</span>
-                      <button onClick={() => handleDeletePembiayaan(p)} className="p-1 text-rose-400"><Trash2 className="w-3.5 h-3.5" /></button>
+                      <span className="font-bold text-sky-500">{rp(p.nominal)}</span>
+                      <button onClick={() => handleDeletePembiayaan(p)} className="p-1 text-rose-500"><Trash2 className="w-3.5 h-3.5" /></button>
                     </div>
                   </div>
                 ))}
@@ -553,33 +550,32 @@ export default function AdminPage() {
             <div className="flex flex-wrap gap-2">
               <div className="relative flex-1 min-w-[180px]">
                 <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
-                <input placeholder="Cari motor / plat..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-900 text-white border border-slate-800 text-xs" />
+                <input placeholder="Cari motor / plat..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className={"w-full pl-9 pr-3 py-2 rounded-xl border text-xs " + cardBg} />
               </div>
-              <select value={periodFilter} onChange={(e) => setPeriodFilter(e.target.value)} className="px-3 py-2 rounded-xl bg-slate-900 text-white border border-slate-800 text-xs">
+              <select value={periodFilter} onChange={(e) => setPeriodFilter(e.target.value)} className={"px-3 py-2 rounded-xl border text-xs " + cardBg}>
                 <option value="ALL">Semua Bulan</option>
                 <option value="MONTH">Per Bulan</option>
               </select>
               {periodFilter === "MONTH" && (
                 <>
-                  <select value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)} className="p-2 rounded-xl bg-slate-900 text-white border border-slate-800 text-xs">
+                  <select value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)} className={"p-2 rounded-xl border text-xs " + cardBg}>
                     {["01","02","03","04","05","06","07","08","09","10","11","12"].map((m) => <option key={m} value={m}>Bln {m}</option>)}
                   </select>
-                  <select value={selectedYear} onChange={(e) => setSelectedYear(e.target.value)} className="p-2 rounded-xl bg-slate-900 text-white border border-slate-800 text-xs">
-                    Array.from({ length: 10 }, (_, i) => String(2025 + i))
+                  <select value={selectedYear} onChange={(e) => setSelectedYear(e.target.value)} className={"p-2 rounded-xl border text-xs " + cardBg}>
+                    {Array.from({ length: 20 }, (_, i) => String(2025 + i)).map((y) => <option key={y} value={y}>{y}</option>)}
                   </select>
                 </>
               )}
-                         {(activeTab === "masuk" || activeTab === "keluar") && (
-             <button onClick={() => { setEditingId(null); setFormData({ ...emptyForm, status: activeTab === "keluar" ? "Terjual" : "Ready" }); setShowModal(true); }} className="px-3 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs flex items-center gap-1">
-               <Plus className="w-3.5 h-3.5" /> {activeTab === "keluar" ? "Catat Keluar" : "Motor Masuk"}
-             </button>
-           )}
+              {(activeTab === "masuk" || activeTab === "keluar") && (
+                <button onClick={() => { setEditingId(null); setFormData({ ...emptyForm, status: activeTab === "keluar" ? "Terjual" : "Ready" }); setShowModal(true); }} className="px-3 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs flex items-center gap-1">
+                  <Plus className="w-3.5 h-3.5" /> {activeTab === "keluar" ? "Catat Keluar" : "Motor Masuk"}
+                </button>
+              )}
             </div>
-
             {activeTab === "stock" && (
-              <div className="p-3.5 rounded-2xl bg-slate-900 border border-slate-800 text-white flex justify-between items-center text-sm font-bold">
+              <div className={"p-3.5 rounded-2xl border flex justify-between items-center text-sm font-bold " + cardBg}>
                 <span>TOTAL STOCK ({filteredMotors.length} Unit)</span>
-                <span className="text-sky-400">{rp(filteredMotors.reduce((a, m) => a + hargaJadi(m), 0))}</span>
+                <span className="text-sky-500">{rp(filteredMotors.reduce((a, m) => a + hargaJadi(m), 0))}</span>
               </div>
             )}
 
@@ -589,43 +585,27 @@ export default function AdminPage() {
                 <div key={ym} className="space-y-2">
                   <div className="flex justify-between items-center px-1 text-xs font-bold text-slate-400">
                     <span>{ym} ({list.length})</span>
-                    <span className="text-amber-400">{rp(groupTotal)}</span>
+                    <span className="text-amber-500">{rp(groupTotal)}</span>
                   </div>
                   {list.map((m) => {
                     const cardVal = activeTab === "keluar" ? labaBersih(m) : activeTab === "masuk" ? m.harga_beli : activeTab === "piutang" ? (sisaPiutang(m) || sisaUtang(m)) : hargaJadi(m);
-                                        return (
-                      <div key={m.id} onClick={() => setDetailMotor(m)} className={`p-3.5 rounded-2xl border space-y-2 cursor-pointer hover:border-amber-500/50 ${cardBg}`}>
+                    return (
+                      <div key={m.id} onClick={() => setDetailMotor(m)} className={"p-3.5 rounded-2xl border space-y-2 cursor-pointer hover:border-amber-500/50 " + cardBg}>
                         <div className="flex justify-between items-start gap-2">
                           <div>
                             <div className="font-bold text-sm">{m.nama_motor} <span className="text-xs font-normal text-slate-400">({m.warna} • {m.tahun})</span></div>
                             <div className="text-xs font-mono text-amber-500">{m.no_polisi}</div>
                           </div>
                           <div className="text-right">
-                            <div className={`font-bold text-sm ${activeTab === "keluar" && cardVal < 0 ? "text-rose-500" : "text-emerald-500"}`}>{rp(cardVal)}</div>
+                            <div className={"font-bold text-sm " + (activeTab === "keluar" && cardVal < 0 ? "text-rose-500" : "text-emerald-500")}>{rp(cardVal)}</div>
                             <div className="text-[11px] text-slate-400">{m.status} • {calcLama(m.tanggal_masuk, m.status === "Terjual" ? m.tanggal_keluar : undefined)} hr</div>
                           </div>
                         </div>
-
-                        <div className={`grid grid-cols-1 sm:grid-cols-3 gap-1.5 pt-2 border-t text-[11px] ${darkMode ? "border-slate-800 text-slate-300" : "border-slate-200 text-slate-600"}`}>
-                          <div>
-                            <span className="text-slate-400">Masuk ({m.tanggal_masuk || "-"}):</span>{" "}
-                            <b>{m.beli_dari || "-"}</b> ({rp(m.harga_beli)})
-                          </div>
-                          <div>
-                            <span className="text-slate-400">Pembiayaan:</span>{" "}
-                            <b className="text-sky-500">{rp(m.pembiayaan)}</b>{" "}
-                            <span className="text-slate-400">→ Jadi:</span> <b>{rp(hargaJadi(m))}</b>
-                          </div>
-                          <div>
-                            <span className="text-slate-400">Keluar ({m.tanggal_keluar || "-"}):</span>{" "}
-                            {m.status === "Terjual" ? (
-                              <><b>{m.jual_ke || "-"}</b> ({rp(m.harga_jual)})</>
-                            ) : (
-                              <span className="text-slate-400 italic">Belum terjual</span>
-                            )}
-                          </div>
+                        <div className={"grid grid-cols-1 sm:grid-cols-3 gap-1.5 pt-2 border-t text-[11px] " + (darkMode ? "border-slate-800 text-slate-300" : "border-slate-200 text-slate-600")}>
+                          <div><span className="text-slate-400">Masuk ({m.tanggal_masuk || "-"}):</span> <b>{m.beli_dari || "-"}</b> ({rp(m.harga_beli)})</div>
+                          <div><span className="text-slate-400">Pembiayaan:</span> <b className="text-sky-500">{rp(m.pembiayaan)}</b> <span className="text-slate-400">→ Jadi:</span> <b>{rp(hargaJadi(m))}</b></div>
+                          <div><span className="text-slate-400">Keluar ({m.tanggal_keluar || "-"}):</span> {m.status === "Terjual" ? <><b>{m.jual_ke || "-"}</b> ({rp(m.harga_jual)})</> : <span className="text-slate-400 italic">Belum terjual</span>}</div>
                         </div>
-
                         {(sisaPiutang(m) > 0 || sisaUtang(m) > 0) && (
                           <div className="text-[11px] pt-1 flex flex-wrap gap-3">
                             {sisaPiutang(m) > 0 && <span className="text-amber-500 font-semibold">Sisa Piutang: {rp(sisaPiutang(m))}</span>}
@@ -642,25 +622,25 @@ export default function AdminPage() {
         )}
 
         {activeTab === "laporan" && (
-          <div className="space-y-4 text-white">
-            <div className="flex gap-2 items-center p-3 rounded-2xl bg-slate-900 border border-slate-800 text-xs">
-              <span className="font-bold text-amber-400">Bulan:</span>
-              <select value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)} className="p-2 rounded bg-slate-800">{["01","02","03","04","05","06","07","08","09","10","11","12"].map((m) => <option key={m} value={m}>{m}</option>)}</select>
-                            <select value={selectedYear} onChange={(e) => setSelectedYear(e.target.value)} className="p-2 rounded bg-slate-800">{Array.from({ length: 20 }, (_, i) => String(2025 + i)).map((y) => <option key={y} value={y}>{y}</option>)}</select>
+          <div className="space-y-4">
+            <div className={"flex gap-2 items-center p-3 rounded-2xl border text-xs " + cardBg}>
+              <span className="font-bold text-amber-500">Bulan:</span>
+              <select value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)} className={"p-2 rounded border " + inputBg}>{["01","02","03","04","05","06","07","08","09","10","11","12"].map((m) => <option key={m} value={m}>{m}</option>)}</select>
+              <select value={selectedYear} onChange={(e) => setSelectedYear(e.target.value)} className={"p-2 rounded border " + inputBg}>{Array.from({ length: 20 }, (_, i) => String(2025 + i)).map((y) => <option key={y} value={y}>{y}</option>)}</select>
             </div>
             {[
-              { title: `MOTOR MASUK (${ymFilter})`, list: motors.filter((m) => (m.tanggal_masuk || "").startsWith(ymFilter)), valFn: (m: Motor) => Number(m.harga_beli) },
-              { title: `MOTOR KELUAR (${ymFilter}) — Laba`, list: motors.filter((m) => m.status === "Terjual" && (m.tanggal_keluar || "").startsWith(ymFilter)), valFn: labaBersih },
-              { title: `STOCK MOTOR AKTIF`, list: stockMotors, valFn: hargaJadi },
+              { title: "MOTOR MASUK (" + ymFilter + ")", list: motors.filter((m) => (m.tanggal_masuk || "").startsWith(ymFilter)), valFn: (m: Motor) => Number(m.harga_beli) },
+              { title: "MOTOR KELUAR (" + ymFilter + ") — Laba", list: motors.filter((m) => m.status === "Terjual" && (m.tanggal_keluar || "").startsWith(ymFilter)), valFn: labaBersih },
+              { title: "STOCK MOTOR AKTIF", list: stockMotors, valFn: hargaJadi },
             ].map((sec, i) => (
-              <div key={i} className="rounded-2xl bg-slate-900 border border-slate-800 overflow-x-auto text-xs">
-                <div className="p-3 font-bold text-amber-400 flex justify-between">
+              <div key={i} className={"rounded-2xl border overflow-x-auto text-xs " + cardBg}>
+                <div className="p-3 font-bold text-amber-500 flex justify-between">
                   <span>{sec.title} ({sec.list.length})</span>
                   <span>TOTAL: {rp(sec.list.reduce((a, m) => a + sec.valFn(m), 0))}</span>
                 </div>
                 <table className="w-full text-left whitespace-nowrap">
-                  <thead className="bg-slate-800 text-slate-300"><tr><th className="p-2">Motor</th><th className="p-2">Plat</th><th className="p-2">Tanggal</th><th className="p-2">Nominal</th></tr></thead>
-                  <tbody>{sec.list.map((m) => <tr key={m.id} className="border-t border-slate-800"><td className="p-2">{m.nama_motor}</td><td className="p-2 font-mono">{m.no_polisi}</td><td className="p-2">{m.tanggal_masuk}</td><td className="p-2">{rp(sec.valFn(m))}</td></tr>)}</tbody>
+                  <thead className={darkMode ? "bg-slate-800 text-slate-300" : "bg-slate-200 text-slate-700"}><tr><th className="p-2">Motor</th><th className="p-2">Plat</th><th className="p-2">Tanggal</th><th className="p-2">Nominal</th></tr></thead>
+                  <tbody>{sec.list.map((m) => <tr key={m.id} className={"border-t " + (darkMode ? "border-slate-800" : "border-slate-200")}><td className="p-2">{m.nama_motor}</td><td className="p-2 font-mono">{m.no_polisi}</td><td className="p-2">{m.tanggal_masuk}</td><td className="p-2">{rp(sec.valFn(m))}</td></tr>)}</tbody>
                 </table>
               </div>
             ))}
@@ -669,9 +649,9 @@ export default function AdminPage() {
       </main>
       {detailMotor && (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3">
-          <div className="bg-slate-900 text-white border border-slate-700 rounded-2xl p-4 w-full max-w-lg max-h-[90vh] overflow-y-auto space-y-3 text-xs">
-            <div className="flex justify-between items-center border-b border-slate-800 pb-2">
-              <div className="font-bold text-base text-amber-400">{detailMotor.nama_motor} ({detailMotor.no_polisi})</div>
+          <div className={"border rounded-2xl p-4 w-full max-w-lg max-h-[90vh] overflow-y-auto space-y-3 text-xs " + cardBg}>
+            <div className="flex justify-between items-center border-b border-slate-700/40 pb-2">
+              <div className="font-bold text-base text-amber-500">{detailMotor.nama_motor} ({detailMotor.no_polisi})</div>
               <button onClick={() => setDetailMotor(null)}><X className="w-5 h-5" /></button>
             </div>
             <div className="grid grid-cols-2 gap-2">
@@ -684,34 +664,35 @@ export default function AdminPage() {
               <div className="col-span-2"><span className="text-slate-400">Alamat Penjual:</span> {detailMotor.alamat_penjual || "-"}</div>
               <div><span className="text-slate-400">Harga Beli:</span> {rp(detailMotor.harga_beli)}</div>
               <div><span className="text-slate-400">Pembiayaan:</span> {rp(detailMotor.pembiayaan)}</div>
-              <div><span className="text-slate-400">Harga Jadi:</span> <b className="text-sky-400">{rp(hargaJadi(detailMotor))}</b></div>
-              <div><span className="text-slate-400">Sisa Utang Beli:</span> <b className="text-rose-400">{rp(sisaUtang(detailMotor))}</b></div>
+              <div><span className="text-slate-400">Harga Jadi:</span> <b className="text-sky-500">{rp(hargaJadi(detailMotor))}</b></div>
+              <div><span className="text-slate-400">Sisa Utang Beli:</span> <b className="text-rose-500">{rp(sisaUtang(detailMotor))}</b></div>
               <div><span className="text-slate-400">Tgl Keluar:</span> {detailMotor.tanggal_keluar || "-"}</div>
               <div><span className="text-slate-400">Jual Ke:</span> {detailMotor.jual_ke || "-"}</div>
               <div className="col-span-2"><span className="text-slate-400">Alamat & HP Pembeli:</span> {detailMotor.alamat_pembeli || "-"} ({detailMotor.no_hp_pembeli || "-"})</div>
               <div><span className="text-slate-400">Harga Jual:</span> {rp(detailMotor.harga_jual)}</div>
               <div><span className="text-slate-400">Jumlah Bayar:</span> {rp(detailMotor.jumlah_bayar)}</div>
-              <div><span className="text-slate-400">Sisa Piutang:</span> <b className="text-amber-400">{rp(sisaPiutang(detailMotor))}</b></div>
-              <div><span className="text-slate-400">Laba Bersih:</span> <b className="text-emerald-400">{detailMotor.status === "Terjual" ? rp(labaBersih(detailMotor)) : "-"}</b></div>
+              <div><span className="text-slate-400">Sisa Piutang:</span> <b className="text-amber-500">{rp(sisaPiutang(detailMotor))}</b></div>
+              <div><span className="text-slate-400">Laba Bersih:</span> <b className="text-emerald-500">{detailMotor.status === "Terjual" ? rp(labaBersih(detailMotor)) : "-"}</b></div>
             </div>
-            <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-800">
-              <button onClick={() => { setEditingId(detailMotor.id); setFormData({ ...emptyForm, ...detailMotor }); setDetailMotor(null); setShowModal(true); }} className="flex-1 py-2 rounded-xl bg-sky-600 font-bold">Edit Lengkap</button>
+            <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-700/40">
+              <button onClick={() => { setEditingId(detailMotor.id); setFormData({ ...emptyForm, ...detailMotor }); setDetailMotor(null); setShowModal(true); }} className="flex-1 py-2 rounded-xl bg-sky-600 text-white font-bold">Edit Lengkap</button>
               {sisaPiutang(detailMotor) > 0 && <button onClick={() => { setPayModal({ motor: detailMotor, type: "piutang" }); setDetailMotor(null); }} className="flex-1 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold">Bayar Piutang</button>}
-              {sisaUtang(detailMotor) > 0 && <button onClick={() => { setPayModal({ motor: detailMotor, type: "utang" }); setDetailMotor(null); }} className="flex-1 py-2 rounded-xl bg-rose-600 font-bold">Bayar Utang</button>}
-              <button onClick={() => handleDeleteMotor(detailMotor.id)} className="px-3 py-2 rounded-xl bg-slate-800 text-rose-400 font-bold">Hapus</button>
+              {sisaUtang(detailMotor) > 0 && <button onClick={() => { setPayModal({ motor: detailMotor, type: "utang" }); setDetailMotor(null); }} className="flex-1 py-2 rounded-xl bg-rose-600 text-white font-bold">Bayar Utang</button>}
+              <button onClick={() => handleDeleteMotor(detailMotor.id)} className="px-3 py-2 rounded-xl bg-rose-600/20 text-rose-500 font-bold">Hapus</button>
             </div>
           </div>
         </div>
       )}
+
       {payModal && (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-          <form onSubmit={handlePayInstallment} className="bg-slate-900 text-white border border-slate-700 rounded-2xl p-4 w-full max-w-sm space-y-3 text-xs">
-            <div className="font-bold text-base text-amber-400">{payModal.type === "piutang" ? "Terima Cicilan Piutang" : "Bayar Utang Pembelian"}</div>
+          <form onSubmit={handlePayInstallment} className={"border rounded-2xl p-4 w-full max-w-sm space-y-3 text-xs " + cardBg}>
+            <div className="font-bold text-base text-amber-500">{payModal.type === "piutang" ? "Terima Cicilan Piutang" : "Bayar Utang Pembelian"}</div>
             <div>Unit: <b>{payModal.motor.nama_motor} ({payModal.motor.no_polisi})</b></div>
-            <div>Sisa saat ini: <b className="text-rose-400">{rp(payModal.type === "piutang" ? sisaPiutang(payModal.motor) : sisaUtang(payModal.motor))}</b></div>
-            <input type="number" placeholder="Nominal pembayaran (Rp)" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} className="w-full p-2.5 rounded-xl bg-slate-800" required />
+            <div>Sisa saat ini: <b className="text-rose-500">{rp(payModal.type === "piutang" ? sisaPiutang(payModal.motor) : sisaUtang(payModal.motor))}</b></div>
+            <input type="number" placeholder="Nominal pembayaran (Rp)" value={payAmount} onChange={(e) => setPayAmount(e.target.value)} className={"w-full p-2.5 rounded-xl border " + inputBg} required />
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setPayModal(null)} className="px-4 py-2 rounded-xl bg-slate-700">Batal</button>
+              <button type="button" onClick={() => setPayModal(null)} className={"px-4 py-2 rounded-xl " + inputBg}>Batal</button>
               <button type="submit" className="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold">Potong Saldo</button>
             </div>
           </form>
@@ -720,21 +701,21 @@ export default function AdminPage() {
 
       {showBiayaModal && (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-          <form onSubmit={handleAddPembiayaan} className="bg-slate-900 text-white border border-slate-700 rounded-2xl p-4 w-full max-w-md space-y-3 text-xs">
-            <div className="font-bold text-base text-amber-400">Tambah Pembiayaan Unit</div>
-            <input placeholder="Cari motor atau plat..." value={biayaSearch} onChange={(e) => setBiayaSearch(e.target.value)} className="w-full p-2.5 rounded-xl bg-slate-800" />
-            <div className="max-h-36 overflow-y-auto border border-slate-800 rounded-xl p-1 space-y-1">
+          <form onSubmit={handleAddPembiayaan} className={"border rounded-2xl p-4 w-full max-w-md space-y-3 text-xs " + cardBg}>
+            <div className="font-bold text-base text-amber-500">Tambah Pembiayaan Unit</div>
+            <input placeholder="Cari motor atau plat..." value={biayaSearch} onChange={(e) => setBiayaSearch(e.target.value)} className={"w-full p-2.5 rounded-xl border " + inputBg} />
+            <div className="max-h-36 overflow-y-auto border border-slate-700/40 rounded-xl p-1 space-y-1">
               {motors.filter((m) => !biayaSearch || m.nama_motor.toLowerCase().includes(biayaSearch.toLowerCase()) || m.no_polisi.toLowerCase().includes(biayaSearch.toLowerCase())).slice(0, 15).map((m) => (
-                <div key={m.id} onClick={() => setSelectedBiayaMotor(m)} className={`p-2 rounded-lg cursor-pointer flex justify-between ${selectedBiayaMotor?.id === m.id ? "bg-amber-500 text-slate-950 font-bold" : "hover:bg-slate-800"}`}>
+                <div key={m.id} onClick={() => setSelectedBiayaMotor(m)} className={"p-2 rounded-lg cursor-pointer flex justify-between " + (selectedBiayaMotor?.id === m.id ? "bg-amber-500 text-slate-950 font-bold" : "hover:bg-slate-500/20")}>
                   <span>{m.nama_motor} ({m.no_polisi})</span><span>{m.status}</span>
                 </div>
               ))}
             </div>
-            <input type="date" value={biayaTanggal} onChange={(e) => setBiayaTanggal(e.target.value)} className="w-full p-2.5 rounded-xl bg-slate-800" required />
-            <input type="number" placeholder="Nominal Biaya (Rp)" value={biayaNominal} onChange={(e) => setBiayaNominal(e.target.value)} className="w-full p-2.5 rounded-xl bg-slate-800" required />
-            <input placeholder="Keterangan biaya..." value={biayaKet} onChange={(e) => setBiayaKet(e.target.value)} className="w-full p-2.5 rounded-xl bg-slate-800" required />
+            <input type="date" value={biayaTanggal} onChange={(e) => setBiayaTanggal(e.target.value)} className={"w-full p-2.5 rounded-xl border " + inputBg} required />
+            <input type="number" placeholder="Nominal Biaya (Rp)" value={biayaNominal} onChange={(e) => setBiayaNominal(e.target.value)} className={"w-full p-2.5 rounded-xl border " + inputBg} required />
+            <input placeholder="Keterangan biaya..." value={biayaKet} onChange={(e) => setBiayaKet(e.target.value)} className={"w-full p-2.5 rounded-xl border " + inputBg} required />
             <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setShowBiayaModal(false)} className="px-4 py-2 rounded-xl bg-slate-700">Batal</button>
+              <button type="button" onClick={() => setShowBiayaModal(false)} className={"px-4 py-2 rounded-xl " + inputBg}>Batal</button>
               <button type="submit" className="px-4 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold">Simpan</button>
             </div>
           </form>
@@ -743,9 +724,9 @@ export default function AdminPage() {
 
       {selectedPerputaran && (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-          <div className="bg-slate-900 text-white border border-slate-700 rounded-2xl p-4 w-full max-w-sm space-y-2 text-xs">
-            <div className="flex justify-between items-center border-b border-slate-800 pb-2">
-              <div className="font-bold text-sm text-amber-400">Perkembangan Modal ({selectedPerputaran.tanggal})</div>
+          <div className={"border rounded-2xl p-4 w-full max-w-sm space-y-2 text-xs " + cardBg}>
+            <div className="flex justify-between items-center border-b border-slate-700/40 pb-2">
+              <div className="font-bold text-sm text-amber-500">Perkembangan Modal ({selectedPerputaran.tanggal})</div>
               <button onClick={() => setSelectedPerputaran(null)}><X className="w-4 h-4" /></button>
             </div>
             <div className="flex justify-between"><span>Stock Motor</span><b>{rp(selectedPerputaran.stock_motor)}</b></div>
@@ -753,23 +734,23 @@ export default function AdminPage() {
             <div className="flex justify-between"><span>Piutang Uang</span><b>{rp(selectedPerputaran.piutang_uang)}</b></div>
             <div className="flex justify-between"><span>Uang Cash</span><b>{rp(selectedPerputaran.uang_cash)}</b></div>
             <div className="flex justify-between"><span>Uang di Bank</span><b>{rp(selectedPerputaran.uang_bank)}</b></div>
-            <div className="flex justify-between text-rose-400"><span>Utang Beli</span><b>- {rp(selectedPerputaran.utang)}</b></div>
-            <div className="flex justify-between border-t border-slate-800 pt-2 text-purple-400"><span>Total Modal</span><b>{rp(selectedPerputaran.total_modal)}</b></div>
-            <div className="flex justify-between text-sm pt-1"><span>Hasil Selisih</span><b className={selectedPerputaran.hasil >= 0 ? "text-emerald-400" : "text-rose-400"}>{rp(selectedPerputaran.hasil)}</b></div>
+            <div className="flex justify-between text-rose-500"><span>Utang Beli</span><b>- {rp(selectedPerputaran.utang)}</b></div>
+            <div className="flex justify-between border-t border-slate-700/40 pt-2 text-purple-500"><span>Total Modal</span><b>{rp(selectedPerputaran.total_modal)}</b></div>
+            <div className="flex justify-between text-sm pt-1"><span>Hasil Selisih</span><b className={selectedPerputaran.hasil >= 0 ? "text-emerald-500" : "text-rose-500"}>{rp(selectedPerputaran.hasil)}</b></div>
           </div>
         </div>
       )}
-            {showModal && (
+      {showModal && (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3">
-                    <form onSubmit={handleSaveMotor} className="bg-slate-900 text-white border border-slate-700 rounded-2xl p-4 w-full max-w-lg max-h-[90vh] overflow-y-auto space-y-3 text-xs">
-            <div className="font-bold text-base text-amber-400">
+          <form onSubmit={handleSaveMotor} className={"border rounded-2xl p-4 w-full max-w-lg max-h-[90vh] overflow-y-auto space-y-3 text-xs " + cardBg}>
+            <div className="font-bold text-base text-amber-500">
               {editingId ? "Edit Data Lengkap Unit" : activeTab === "keluar" ? "Catat Motor Keluar (Dari Stock)" : "Tambah Motor Masuk"}
             </div>
 
             {!editingId && activeTab === "keluar" && (
               <div className="space-y-1.5">
-                <label className="text-slate-400">Pilih Unit dari Stock Aktif:</label>
-                <div className="max-h-36 overflow-y-auto border border-slate-700 rounded-xl p-1 space-y-1">
+                <div className="text-slate-400">Pilih Unit dari Stock Aktif:</div>
+                <div className="max-h-36 overflow-y-auto border border-slate-700/40 rounded-xl p-1 space-y-1">
                   {stockMotors.map((m) => (
                     <div
                       key={m.id}
@@ -793,38 +774,38 @@ export default function AdminPage() {
             )}
 
             {(editingId || activeTab !== "keluar") && (
-                                    <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 {(editingId || activeTab === "masuk") && (
                   <>
-                    <label>Status<select value={formData.status} onChange={(e) => setFormData({ ...formData, status: e.target.value as any })} className="w-full p-2 rounded bg-slate-800 mt-1"><option>Ready</option><option>Titipan</option>{editingId && <option>Terjual</option>}</select></label>
-                    <label>Nama Motor<input value={formData.nama_motor} onChange={(e) => setFormData({ ...formData, nama_motor: e.target.value })} className="w-full p-2 rounded bg-slate-800 mt-1" required /></label>
-                    <label>Warna<input value={formData.warna} onChange={(e) => setFormData({ ...formData, warna: e.target.value })} className="w-full p-2 rounded bg-slate-800 mt-1" /></label>
-                    <label>Tahun<input value={formData.tahun} onChange={(e) => setFormData({ ...formData, tahun: e.target.value })} className="w-full p-2 rounded bg-slate-800 mt-1" /></label>
-                    <label>No. Polisi<input value={formData.no_polisi} onChange={(e) => setFormData({ ...formData, no_polisi: e.target.value })} className="w-full p-2 rounded bg-slate-800 mt-1 uppercase" required /></label>
-                    <label>Harga Tawar (Publik)<input type="number" value={formData.harga_tawar} onChange={(e) => setFormData({ ...formData, harga_tawar: Number(e.target.value) })} className="w-full p-2 rounded bg-slate-800 mt-1" /></label>
-                    <label>Tgl Masuk<input type="date" value={formData.tanggal_masuk} onChange={(e) => setFormData({ ...formData, tanggal_masuk: e.target.value })} className="w-full p-2 rounded bg-slate-800 mt-1" /></label>
-                    <label>Beli Dari<input value={formData.beli_dari} onChange={(e) => setFormData({ ...formData, beli_dari: e.target.value })} className="w-full p-2 rounded bg-slate-800 mt-1" /></label>
-                    <label className="col-span-2">Alamat Penjual<input value={formData.alamat_penjual} onChange={(e) => setFormData({ ...formData, alamat_penjual: e.target.value })} className="w-full p-2 rounded bg-slate-800 mt-1" /></label>
-                    <label>Harga Beli<input type="number" value={formData.harga_beli} onChange={(e) => { const v = Number(e.target.value); setFormData({ ...formData, harga_beli: v, nominal_pembelian: v }); }} className="w-full p-2 rounded bg-slate-800 mt-1" /></label>
-                    <label>Nominal Bayar Beli<input type="number" value={formData.nominal_pembelian} onChange={(e) => setFormData({ ...formData, nominal_pembelian: Number(e.target.value) })} className="w-full p-2 rounded bg-slate-800 mt-1" /></label>
+                    <div>Status<select value={formData.status} onChange={(e) => setFormData({ ...formData, status: e.target.value as any })} className={"w-full p-2 rounded border mt-1 " + inputBg}><option>Ready</option><option>Titipan</option>{editingId && <option>Terjual</option>}</select></div>
+                    <div>Nama Motor<input value={formData.nama_motor} onChange={(e) => setFormData({ ...formData, nama_motor: e.target.value })} className={"w-full p-2 rounded border mt-1 " + inputBg} required /></div>
+                    <div>Warna<input value={formData.warna} onChange={(e) => setFormData({ ...formData, warna: e.target.value })} className={"w-full p-2 rounded border mt-1 " + inputBg} /></div>
+                    <div>Tahun<input value={formData.tahun} onChange={(e) => setFormData({ ...formData, tahun: e.target.value })} className={"w-full p-2 rounded border mt-1 " + inputBg} /></div>
+                    <div>No. Polisi<input value={formData.no_polisi} onChange={(e) => setFormData({ ...formData, no_polisi: e.target.value })} className={"w-full p-2 rounded border mt-1 uppercase " + inputBg} required /></div>
+                    <div>Harga Tawar<input type="number" value={formData.harga_tawar} onChange={(e) => setFormData({ ...formData, harga_tawar: Number(e.target.value) })} className={"w-full p-2 rounded border mt-1 " + inputBg} /></div>
+                    <div>Tgl Masuk<input type="date" value={formData.tanggal_masuk} onChange={(e) => setFormData({ ...formData, tanggal_masuk: e.target.value })} className={"w-full p-2 rounded border mt-1 " + inputBg} /></div>
+                    <div>Beli Dari<input value={formData.beli_dari} onChange={(e) => setFormData({ ...formData, beli_dari: e.target.value })} className={"w-full p-2 rounded border mt-1 " + inputBg} /></div>
+                    <div className="col-span-2">Alamat Penjual<input value={formData.alamat_penjual} onChange={(e) => setFormData({ ...formData, alamat_penjual: e.target.value })} className={"w-full p-2 rounded border mt-1 " + inputBg} /></div>
+                    <div>Harga Beli<input type="number" value={formData.harga_beli} onChange={(e) => { const v = Number(e.target.value); setFormData({ ...formData, harga_beli: v, nominal_pembelian: v }); }} className={"w-full p-2 rounded border mt-1 " + inputBg} /></div>
+                    <div>Nominal Bayar Beli<input type="number" value={formData.nominal_pembelian} onChange={(e) => setFormData({ ...formData, nominal_pembelian: Number(e.target.value) })} className={"w-full p-2 rounded border mt-1 " + inputBg} /></div>
                   </>
                 )}
 
                 {(formData.status === "Terjual" || activeTab === "keluar") && (
                   <>
-                    <label>Tgl Keluar<input type="date" value={formData.tanggal_keluar} onChange={(e) => setFormData({ ...formData, tanggal_keluar: e.target.value })} className="w-full p-2 rounded bg-slate-800 mt-1" required /></label>
-                    <label>Jual Ke<input value={formData.jual_ke} onChange={(e) => setFormData({ ...formData, jual_ke: e.target.value })} className="w-full p-2 rounded bg-slate-800 mt-1" required /></label>
-                    <label>No HP Pembeli<input value={formData.no_hp_pembeli} onChange={(e) => setFormData({ ...formData, no_hp_pembeli: e.target.value })} className="w-full p-2 rounded bg-slate-800 mt-1" /></label>
-                    <label>Alamat Pembeli<input value={formData.alamat_pembeli} onChange={(e) => setFormData({ ...formData, alamat_pembeli: e.target.value })} className="w-full p-2 rounded bg-slate-800 mt-1" /></label>
-                    <label>Harga Jual<input type="number" value={formData.harga_jual} onChange={(e) => { const v = Number(e.target.value); setFormData({ ...formData, harga_jual: v, jumlah_bayar: v }); }} className="w-full p-2 rounded bg-slate-800 mt-1" required /></label>
-                    <label>Jumlah Bayar (DP)<input type="number" value={formData.jumlah_bayar} onChange={(e) => setFormData({ ...formData, jumlah_bayar: Number(e.target.value) })} className="w-full p-2 rounded bg-slate-800 mt-1" /></label>
+                    <div>Tgl Keluar<input type="date" value={formData.tanggal_keluar} onChange={(e) => setFormData({ ...formData, tanggal_keluar: e.target.value })} className={"w-full p-2 rounded border mt-1 " + inputBg} required /></div>
+                    <div>Jual Ke<input value={formData.jual_ke} onChange={(e) => setFormData({ ...formData, jual_ke: e.target.value })} className={"w-full p-2 rounded border mt-1 " + inputBg} required /></div>
+                    <div>No HP Pembeli<input value={formData.no_hp_pembeli} onChange={(e) => setFormData({ ...formData, no_hp_pembeli: e.target.value })} className={"w-full p-2 rounded border mt-1 " + inputBg} /></div>
+                    <div>Alamat Pembeli<input value={formData.alamat_pembeli} onChange={(e) => setFormData({ ...formData, alamat_pembeli: e.target.value })} className={"w-full p-2 rounded border mt-1 " + inputBg} /></div>
+                    <div>Harga Jual<input type="number" value={formData.harga_jual} onChange={(e) => { const v = Number(e.target.value); setFormData({ ...formData, harga_jual: v, jumlah_bayar: v }); }} className={"w-full p-2 rounded border mt-1 " + inputBg} required /></div>
+                    <div>Jumlah Bayar (DP)<input type="number" value={formData.jumlah_bayar} onChange={(e) => setFormData({ ...formData, jumlah_bayar: Number(e.target.value) })} className={"w-full p-2 rounded border mt-1 " + inputBg} /></div>
                   </>
                 )}
               </div>
             )}
 
             <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => { setShowModal(false); setEditingId(null); }} className="px-4 py-2 rounded bg-slate-700">Batal</button>
+              <button type="button" onClick={() => { setShowModal(false); setEditingId(null); }} className={"px-4 py-2 rounded " + inputBg}>Batal</button>
               {(editingId || activeTab !== "keluar") && (
                 <button type="submit" className="px-4 py-2 rounded bg-amber-500 text-slate-950 font-bold">Simpan Data</button>
               )}
