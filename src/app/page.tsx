@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { createClient } from "@supabase/supabase-js";
-import { Sun, Moon, Search, RefreshCw, Lock, MessageCircle } from "lucide-react";
-import Link from "next/link";
+import { Sun, Moon, Search, RefreshCw, MessageCircle } from "lucide-react";
+import { useRouter } from "next/navigation";
 
 const SUPABASE_URL = "https://" + "eumtntpobiuflvcbkgdr" + ".supabase.co";
 const supabase = createClient(
@@ -12,10 +12,24 @@ const supabase = createClient(
 );
 
 export default function HomePage() {
+  const router = useRouter();
   const [motors, setMotors] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
   const [darkMode, setDarkMode] = useState(false);
+  const tapCount = useRef(0);
+  const tapTimer = useRef<any>(null);
+
+  const handleLogoTap = () => {
+    tapCount.current += 1;
+    clearTimeout(tapTimer.current);
+    if (tapCount.current >= 3) {
+      tapCount.current = 0;
+      router.push("/admin");
+      return;
+    }
+    tapTimer.current = setTimeout(() => { tapCount.current = 0; }, 1500);
+  };
 
   const fetchStok = async () => {
     setLoading(true);
@@ -46,20 +60,20 @@ export default function HomePage() {
     <div className={darkMode ? "min-h-screen bg-slate-950 text-slate-100 pb-24" : "min-h-screen bg-slate-100 text-slate-900 pb-24"}>
       <header className="sticky top-0 z-20 bg-slate-900 text-white px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
-          <img src="/image_6caf49b0.jpg" alt="SM" className="w-9 h-9 rounded-lg object-cover border border-amber-500/40" />
+          <img
+            src="/image_6caf49b0.jpg"
+            alt="SM"
+            onClick={handleLogoTap}
+            className="w-9 h-9 rounded-lg object-cover border border-amber-500/40 cursor-pointer select-none active:scale-95 transition"
+          />
           <div>
             <div className="font-bold text-amber-400 text-sm leading-tight">SANJAYA MOTOR SPORT</div>
             <div className="text-[11px] text-slate-300">Daftar Stok Unit Motor Siap Pakai</div>
           </div>
         </div>
-        <div className="flex items-center gap-2">
-          <button onClick={() => setDarkMode(!darkMode)} className="p-2 rounded-xl bg-slate-800 border border-slate-700">
-            {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-200" />}
-          </button>
-          <Link href="/admin" className="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs font-semibold flex items-center gap-1.5">
-            <Lock className="w-3.5 h-3.5 text-amber-400" /> Admin
-          </Link>
-        </div>
+        <button onClick={() => setDarkMode(!darkMode)} className="p-2 rounded-xl bg-slate-800 border border-slate-700">
+          {darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-200" />}
+        </button>
       </header>
 
       <main className="max-w-5xl mx-auto p-4 space-y-4">
