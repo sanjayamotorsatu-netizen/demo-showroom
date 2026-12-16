@@ -435,7 +435,8 @@ export default function AdminPage() {
     { id: "keluar", label: "Motor Keluar" },
     { id: "stock", label: "Stock (" + stockMotors.length + ")" },
     { id: "lama", label: "Stok >30hr" },
-    { id: "piutang", label: "Piutang & Utang" },
+    { id: "piutang", label: "Piutang Motor" },
+    { id: "piutang_uang", label: "Piutang Uang" },
     { id: "pembiayaan", label: "Pembiayaan" },
     { id: "pengeluaran", label: "Pengeluaran" },
     { id: "modal", label: "Catatan Modal" },
@@ -630,7 +631,7 @@ export default function AdminPage() {
           </div>
         )}
 
-        {activeTab === "piutang" && (
+        {activeTab === "piutang_uang" && (
           <div className="space-y-4">
             <form onSubmit={handleAddPiutangUang} className={"p-4 rounded-2xl border space-y-2.5 text-xs " + cardBg}>
               <div className="flex justify-between items-center">
@@ -707,7 +708,7 @@ export default function AdminPage() {
                   {list.map((m) => {
                     const cardVal = activeTab === "keluar" ? labaBersih(m) : activeTab === "masuk" ? m.harga_beli : activeTab === "piutang" ? (sisaPiutang(m) || sisaUtang(m)) : hargaJadi(m);
                     return (
-                      <div key={m.id} onClick={() => setDetailMotor(m)} className={"p-3.5 rounded-2xl border space-y-2 cursor-pointer hover:border-amber-500/50 " + cardBg}>
+                      <div key={m.id} onClick={() => { if (activeTab !== "piutang") setDetailMotor(m); }} className={"p-3.5 rounded-2xl border space-y-2 " + (activeTab !== "piutang" ? "cursor-pointer hover:border-amber-500/50 " : "") + cardBg}>
                         <div className="flex justify-between items-start gap-2">
                           <div>
                             <div className="font-bold text-sm">{m.nama_motor} <span className="text-xs font-normal text-slate-400">({m.warna} • {m.tahun})</span></div>
