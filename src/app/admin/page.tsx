@@ -256,6 +256,45 @@ export default function AdminPage() {
     }
     fetchAllData();
   };
+  const handleDeleteRecord = async (table: string, id: string) => {
+    if (!confirm("Yakin ingin menghapus data ini?")) return;
+    await supabase.from(table).delete().eq("id", id);
+    fetchAllData();
+  };
+
+  const handleEditPiutang = async (p: PiutangUang) => {
+    setPuTanggal(p.tanggal);
+    setPuNama(p.nama);
+    setPuKet(p.keterangan || "");
+    setPuNominal(Number(p.nominal) || 0);
+    await supabase.from("piutang_uang").delete().eq("id", p.id);
+    fetchAllData();
+  };
+
+  const handleEditPengeluaran = async (o: any) => {
+    setOutTanggal(o.tanggal);
+    setOutKet(o.keterangan || "");
+    setOutNominal(Number(o.nominal) || 0);
+    await supabase.from("pengeluaran").delete().eq("id", o.id);
+    fetchAllData();
+  };
+
+  const handleEditModal = async (item: any) => {
+    setMTanggal(item.tanggal);
+    setMJenis(item.jenis);
+    setMKet(item.keterangan || "");
+    setMNominal(Number(item.nominal) || 0);
+    await supabase.from("catatan_modal").delete().eq("id", item.id);
+    fetchAllData();
+  };
+
+  const handleEditPerputaran = async (p: any) => {
+    setPTanggal(p.tanggal);
+    setPCash(Number(p.uang_cash) || 0);
+    setPBank(Number(p.uang_bank) || 0);
+    await supabase.from("perkembangan_modal").delete().eq("id", p.id);
+    fetchAllData();
+  };
 
   const handleAddModalRecord = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -434,14 +473,14 @@ export default function AdminPage() {
     { id: "keluar", label: "Motor Keluar" },
     { id: "stock", label: "Stock (" + stockMotors.length + ")" },
     { id: "lama", label: "Stok >30hr" },
-    { id: "piutang", label: "Piutang Motor" },
-    { id: "piutang_uang", label: "Piutang Uang" },
     { id: "pembiayaan", label: "Pembiayaan" },
-    { id: "pengeluaran", label: "Pengeluaran" },
+    { id: "piutang", label: "Piutang Motor" },
+    { id: "laporan", label: "Laporan Bulanan" },
+    { id: "piutang_uang", label: "Piutang Uang" },
     { id: "modal", label: "Catatan Modal" },
     { id: "perputaran", label: "Perputaran Modal" },
-    { id: "laporan", label: "Laporan Bulanan" },
-  ];
+    { id: "pengeluaran", label: "Pengeluaran" },
+      ];
 
   const cardBg = darkMode ? "bg-slate-900 border-slate-800 text-white" : "bg-white border-slate-300 text-slate-900 shadow-sm";
   const inputBg = darkMode ? "bg-slate-800 border-slate-700 text-white" : "bg-slate-100 border-slate-300 text-slate-900";
@@ -516,15 +555,19 @@ export default function AdminPage() {
               </div>
             </form>
             <div className="space-y-2">
-              {pengeluaranList.map((o) => (
-                <div key={o.id} className={"p-3.5 rounded-2xl border flex justify-between items-center " + cardBg}>
-                  <div>
-                    <div className="font-semibold text-sm">{o.keterangan}</div>
-                    <div className="text-xs text-slate-400">{o.tanggal}</div>
-                  </div>
-                  <div className="font-bold text-sm text-rose-500">- {rp(o.nominal)}</div>
+                          {pengeluaranList.map((o) => (
+              <div key={o.id} className={"p-3.5 rounded-2xl border flex justify-between items-center " + cardBg}>
+                <div>
+                  <div className="font-semibold text-sm">{o.keterangan}</div>
+                  <div className="text-xs text-slate-400">{o.tanggal}</div>
                 </div>
-              ))}
+                <div className="flex items-center gap-2">
+                  <div className="font-bold text-sm text-rose-500">{rp(o.nominal)}</div>
+                  <button onClick={() => handleEditPengeluaran(o)} className="px-2 py-1 rounded-lg bg-amber-500/20 text-amber-500 text-xs font-bold">Edit</button>
+                  <button onClick={() => handleDeleteRecord("pengeluaran", o.id)} className="px-2 py-1 rounded-lg bg-rose-500/20 text-rose-500 text-xs font-bold">Hapus</button>
+                </div>
+              </div>
+            ))}
             </div>
           </div>
         )}
@@ -551,17 +594,21 @@ export default function AdminPage() {
               </div>
             </form>
             <div className="space-y-2">
-              {modalList.map((item) => (
-                <div key={item.id} className={"p-3.5 rounded-2xl border flex justify-between items-center " + cardBg}>
-                  <div>
-                    <div className="font-semibold text-sm">{item.keterangan}</div>
-                    <div className="text-xs text-slate-400">{item.tanggal} • {item.jenis} Modal</div>
-                  </div>
+                          {modalList.map((item) => (
+              <div key={item.id} className={"p-3.5 rounded-2xl border flex justify-between items-center " + cardBg}>
+                <div>
+                  <div className="font-semibold text-sm">{item.keterangan}</div>
+                  <div className="text-xs text-slate-400">{item.tanggal} • {item.jenis} Modal</div>
+                </div>
+                <div className="flex items-center gap-2">
                   <div className={"font-bold text-sm " + (item.jenis === "Tambah" ? "text-emerald-500" : "text-rose-500")}>
                     {item.jenis === "Tambah" ? "+" : "-"} {rp(item.nominal)}
                   </div>
+                  <button onClick={() => handleEditModal(item)} className="px-2 py-1 rounded-lg bg-amber-500/20 text-amber-500 text-xs font-bold">Edit</button>
+                  <button onClick={() => handleDeleteRecord("catatan_modal", item.id)} className="px-2 py-1 rounded-lg bg-rose-500/20 text-rose-500 text-xs font-bold">Hapus</button>
                 </div>
-              ))}
+              </div>
+            ))}
             </div>
           </div>
         )}
@@ -584,15 +631,21 @@ export default function AdminPage() {
               <button className="w-full py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-sm">Simpan Perkembangan Modal</button>
             </form>
             <div className="space-y-2">
-              {perputaranList.map((p) => (
-                <div key={p.id} onClick={() => setSelectedPerputaran(p)} className={"p-3.5 rounded-2xl border flex justify-between items-center cursor-pointer hover:border-amber-500/50 " + cardBg}>
-                  <div>
-                    <div className="font-bold text-sm">Tanggal {p.tanggal}</div>
-                    <div className="text-xs text-slate-400">Stock {rp(p.stock_motor)} • Modal {rp(p.total_modal)}</div>
-                  </div>
-                  <div className={"font-bold text-sm " + (p.hasil >= 0 ? "text-emerald-500" : "text-rose-500")}>{rp(p.hasil)}</div>
+                          {perputaranList.map((p) => (
+              <div key={p.id} className={"p-3.5 rounded-2xl border flex justify-between items-center " + cardBg}>
+                <div onClick={() => setSelectedPerputaran(p)} className="cursor-pointer">
+                  <div className="font-bold text-sm">Tanggal {p.tanggal}</div>
+                  <div className="text-xs text-slate-400">Stock {rp(p.stock_motor)} • Modal {rp(p.total_modal)}</div>
                 </div>
-              ))}
+                <div className="flex items-center gap-2">
+                  <div className={"font-bold text-sm " + (p.hasil >= 0 ? "text-emerald-500" : "text-rose-500")}>
+                    {rp(p.hasil)}
+                  </div>
+                  <button onClick={() => handleEditPerputaran(p)} className="px-2 py-1 rounded-lg bg-amber-500/20 text-amber-500 text-xs font-bold">Edit</button>
+                  <button onClick={() => handleDeleteRecord("perkembangan_modal", p.id)} className="px-2 py-1 rounded-lg bg-rose-500/20 text-rose-500 text-xs font-bold">Hapus</button>
+                </div>
+              </div>
+            ))}
             </div>
           </div>
         )}
@@ -649,15 +702,19 @@ export default function AdminPage() {
               </div>
             </form>
 
-            {piutangUangList.filter((p) => sisaPiutangUang(p) > 0).map((p) => (
+                        {piutangUangList.filter((p) => sisaPiutangUang(p) > 0).map((p) => (
               <div key={p.id} className={"p-3.5 rounded-2xl border flex justify-between items-center " + cardBg}>
                 <div>
                   <div className="font-bold text-sm">{p.nama} <span className="text-xs font-normal text-slate-400">({p.tanggal})</span></div>
-                  <div className="text-xs text-slate-400">{p.keterangan || "Pinjaman uang"} • Sisa: <b className="text-amber-500">{rp(sisaPiutangUang(p))}</b></div>
+                  <div className="text-xs text-slate-400">{p.keterangan || "Pinjaman uang"} • Sisa: {rp(sisaPiutangUang(p))}</div>
                 </div>
-                <button onClick={() => { setPayModal({ item: p, type: "piutang_uang" }); setPayAmount(0); }} className="px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs">
-                  Bayar / Cicil
-                </button>
+                <div className="flex items-center gap-1.5">
+                  <button onClick={() => { setPayModal({ item: p, type: "piutang_uang" }); setPayAmount(sisaPiutangUang(p)); }} className="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-500 text-xs font-bold">
+                    Bayar
+                  </button>
+                  <button onClick={() => handleEditPiutang(p)} className="px-2 py-1 rounded-lg bg-amber-500/20 text-amber-500 text-xs font-bold">Edit</button>
+                  <button onClick={() => handleDeleteRecord("piutang_uang", p.id)} className="px-2 py-1 rounded-lg bg-rose-500/20 text-rose-500 text-xs font-bold">Hapus</button>
+                </div>
               </div>
             ))}
           </div>
