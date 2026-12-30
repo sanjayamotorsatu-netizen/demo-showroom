@@ -100,6 +100,8 @@ export default function AdminPage() {
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formData, setFormData] = useState(emptyForm);
+  const [keluarSearch, setKeluarSearch] = useState("");
+  const [showNamaSuggestions, setShowNamaSuggestions] = useState(false);
 
   const [payModal, setPayModal] = useState<{ item: any; type: "piutang" | "utang" | "piutang_uang" } | null>(null);
   const [payAmount, setPayAmount] = useState(0);
@@ -190,7 +192,7 @@ export default function AdminPage() {
       const { error } = await supabase.from("motor").insert([payload]);
       if (error) return alert("Gagal tambah: " + error.message);
     }
-    setShowModal(false); setEditingId(null); setDetailMotor(null); setFormData(emptyForm); fetchAllData();
+    setShowModal(false); setEditingId(null); setDetailMotor(null); setFormData(emptyForm); setKeluarSearch(""); setShowNamaSuggestions(false); fetchAllData();
   };
 
   const handleDeleteMotor = async (id: string) => {
@@ -279,6 +281,35 @@ export default function AdminPage() {
     motors.find((m) => m.no_polisi?.toUpperCase().trim() === (p.no_polisi || "").toUpperCase().trim());
 
   const stockMotors = useMemo(() => motors.filter((m) => m.status === "Ready" || m.status === "Titipan"), [motors]);
+
+  const filteredStockForKeluar = useMemo(() => {
+    const q = keluarSearch.trim().toLowerCase();
+    if (!q) return stockMotors;
+    return stockMotors.filter((m) =>
+      (m.nama_motor || "").toLowerCase().includes(q) ||
+      (m.no_polisi || "").toLowerCase().includes(q)
+    );
+  }, [stockMotors, keluarSearch]);
+
+  const uniqueMotorNames = useMemo(() => {
+    const map = new Map<string, { label: string; count: number }>();
+    motors.forEach((m) => {
+      const clean = (m.nama_motor || "").trim();
+      if (!clean) return;
+      const key = clean.toLowerCase();
+      const prev = map.get(key);
+      if (prev) prev.count += 1;
+      else map.set(key, { label: clean, count: 1 });
+    });
+    return Array.from(map.values()).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+  }, [motors]);
+
+  const namaSuggestions = useMemo(() => {
+    const q = (formData.nama_motor || "").trim().toLowerCase();
+    if (!q) return uniqueMotorNames.slice(0, 8);
+    return uniqueMotorNames.filter((item) => item.label.toLowerCase().includes(q) && item.label.toLowerCase() !== q).slice(0, 8);
+  }, [uniqueMotorNames, formData.nama_motor]);
+
   const totalModalAktif = useMemo(() => modalList.reduce((acc, item) => acc + (item.jenis === "Tambah" ? Number(item.nominal) : -Number(item.nominal)), 0), [modalList]);
   const totalNilaiStock = useMemo(() => stockMotors.reduce((a, m) => a + hargaJadi(m), 0), [stockMotors]);
   const totalPiutangMotor = useMemo(() => motors.reduce((a, m) => a + sisaPiutang(m), 0), [motors]);
@@ -855,7 +886,7 @@ export default function AdminPage() {
                 </>
               )}
               {(activeTab === "masuk" || activeTab === "keluar") && (
-                <button onClick={() => { setEditingId(null); setFormData({ ...emptyForm, status: activeTab === "keluar" ? "Terjual" : "Ready" }); setShowModal(true); }} className="px-3 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs flex items-center gap-1"><Plus className="w-3.5 h-3.5" /> {activeTab === "keluar" ? "Catat Keluar" : "Motor Masuk"}</button>
+                <button onClick={() => { setEditingId(null); setKeluarSearch(""); setShowNamaSuggestions(false); setFormData({ ...emptyForm, status: activeTab === "keluar" ? "Terjual" : "Ready" }); setShowModal(true); }} className="px-3 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs flex items-center gap-1"><Plus className="w-3.5 h-3.5" /> {activeTab === "keluar" ? "Catat Keluar" : "Motor Masuk"}</button>
               )}
             </div>
             {activeTab === "stock" && (
@@ -990,7 +1021,7 @@ export default function AdminPage() {
               <div><span className="text-slate-400">Laba Bersih:</span> <b className="text-emerald-500">{detailMotor.status === "Terjual" ? rp(labaBersih(detailMotor)) : "-"}</b></div>
             </div>
             <div className="flex flex-wrap gap-2 pt-2 border-t border-slate-700/40">
-              <button onClick={() => { setEditingId(detailMotor.id); setFormData({ ...emptyForm, ...detailMotor }); setDetailMotor(null); setShowModal(true); }} className="flex-1 py-2 rounded-xl bg-sky-600 text-white font-bold">Edit Lengkap</button>
+              <button onClick={() => { setEditingId(detailMotor.id); setFormData({ ...emptyForm, ...detailMotor }); setKeluarSearch(""); setShowNamaSuggestions(false); setDetailMotor(null); setShowModal(true); }} className="flex-1 py-2 rounded-xl bg-sky-600 text-white font-bold">Edit Lengkap</button>
               {sisaPiutang(detailMotor) > 0 && <button onClick={() => { setPayModal({ item: detailMotor, type: "piutang" }); setPayAmount(0); setDetailMotor(null); }} className="flex-1 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold">Bayar Piutang</button>}
               {sisaUtang(detailMotor) > 0 && <button onClick={() => { setPayModal({ item: detailMotor, type: "utang" }); setPayAmount(0); setDetailMotor(null); }} className="flex-1 py-2 rounded-xl bg-rose-600 text-white font-bold">Bayar Utang</button>}
               <button onClick={() => handleDeleteMotor(detailMotor.id)} className="px-3 py-2 rounded-xl bg-rose-600/20 text-rose-500 font-bold">Hapus</button>
@@ -1058,10 +1089,22 @@ export default function AdminPage() {
             {!editingId && activeTab === "keluar" && (
               <div className="space-y-1.5">
                 <div className="text-slate-400">Pilih Unit dari Stock Aktif:</div>
+                <div className="relative">
+                  <Search className="w-3.5 h-3.5 absolute left-2.5 top-2.5 text-slate-400" />
+                  <input
+                    placeholder="Cari nama motor atau plat nomor..."
+                    value={keluarSearch}
+                    onChange={(e) => setKeluarSearch(e.target.value)}
+                    className={"w-full pl-8 pr-2.5 py-2 rounded-lg border " + inputBg}
+                  />
+                </div>
                 <div className="max-h-36 overflow-y-auto border border-slate-700/40 rounded-xl p-1 space-y-1">
-                  {stockMotors.map((m) => (
+                  {filteredStockForKeluar.map((m) => (
                     <div key={m.id} onClick={() => { setEditingId(m.id); setFormData({ ...emptyForm, ...m, status: "Terjual", tanggal_keluar: new Date().toISOString().split("T")[0] }); }} className="p-2 rounded-lg cursor-pointer hover:bg-amber-500 hover:text-slate-950 flex justify-between"><span><b>{m.nama_motor}</b> ({m.no_polisi})</span><span>Modal: {rp(hargaJadi(m))}</span></div>
                   ))}
+                  {filteredStockForKeluar.length === 0 && (
+                    <div className="p-3 text-center text-slate-400">Unit stok tidak ditemukan.</div>
+                  )}
                 </div>
               </div>
             )}
@@ -1070,7 +1113,37 @@ export default function AdminPage() {
                 {(editingId || activeTab === "masuk") && (
                   <>
                     <div>Status<select value={formData.status} onChange={(e) => setFormData({ ...formData, status: e.target.value as any })} className={"w-full p-2 rounded border mt-1 " + inputBg}><option>Ready</option><option>Titipan</option>{editingId && <option>Terjual</option>}</select></div>
-                    <div>Nama Motor<input value={formData.nama_motor} onChange={(e) => setFormData({ ...formData, nama_motor: e.target.value })} className={"w-full p-2 rounded border mt-1 " + inputBg} required /></div>
+                    <div className="relative">
+                      Nama Motor
+                      <input
+                        value={formData.nama_motor}
+                        autoComplete="off"
+                        onFocus={() => setShowNamaSuggestions(true)}
+                        onBlur={() => setTimeout(() => setShowNamaSuggestions(false), 150)}
+                        onChange={(e) => { setFormData({ ...formData, nama_motor: e.target.value }); setShowNamaSuggestions(true); }}
+                        placeholder="Ketik / pilih nama motor..."
+                        className={"w-full p-2 rounded border mt-1 " + inputBg}
+                        required
+                      />
+                      {showNamaSuggestions && namaSuggestions.length > 0 && (
+                        <div className={"absolute left-0 right-0 top-full mt-1 z-50 max-h-40 overflow-y-auto rounded-lg border shadow-lg " + (darkMode ? "bg-slate-800 border-slate-700 text-white" : "bg-white border-slate-300 text-slate-900")}>
+                          {namaSuggestions.map((item) => (
+                            <div
+                              key={item.label}
+                              onMouseDown={(e) => {
+                                e.preventDefault();
+                                setFormData({ ...formData, nama_motor: item.label });
+                                setShowNamaSuggestions(false);
+                              }}
+                              className={"px-2.5 py-2 cursor-pointer flex justify-between items-center border-b last:border-b-0 " + (darkMode ? "border-slate-700/60 hover:bg-amber-500 hover:text-slate-950" : "border-slate-200 hover:bg-amber-500 hover:text-slate-950")}
+                            >
+                              <span className="font-medium truncate">{item.label}</span>
+                              <span className="text-[10px] opacity-70 ml-2 shrink-0">{item.count}x</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
                     <div>Warna<input value={formData.warna} onChange={(e) => setFormData({ ...formData, warna: e.target.value })} className={"w-full p-2 rounded border mt-1 " + inputBg} /></div>
                     <div>Tahun<input value={formData.tahun} onChange={(e) => setFormData({ ...formData, tahun: e.target.value })} className={"w-full p-2 rounded border mt-1 " + inputBg} /></div>
                     <div>No. Polisi<input value={formData.no_polisi} onChange={(e) => setFormData({ ...formData, no_polisi: e.target.value })} className={"w-full p-2 rounded border mt-1 uppercase " + inputBg} required /></div>
@@ -1095,7 +1168,7 @@ export default function AdminPage() {
               </div>
             )}
             <div className="flex justify-end gap-2 pt-2">
-              <button type="button" onClick={() => { setShowModal(false); setEditingId(null); }} className={"px-4 py-2 rounded " + inputBg}>Batal</button>
+              <button type="button" onClick={() => { setShowModal(false); setEditingId(null); setKeluarSearch(""); setShowNamaSuggestions(false); }} className={"px-4 py-2 rounded " + inputBg}>Batal</button>
               {(editingId || activeTab !== "keluar") && <button type="submit" className="px-4 py-2 rounded bg-amber-500 text-slate-950 font-bold">Simpan Data</button>}
             </div>
           </form>
