@@ -151,24 +151,23 @@ export default function HomePage() {
         )}
       </main>
 
-      <div className="fixed bottom-5 right-5 z-30 flex items-center gap-2">
-        <a
-          href={PORTFOLIO_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="px-3.5 py-2.5 rounded-full bg-slate-900/95 hover:bg-slate-800 text-amber-400 border border-amber-500/40 shadow-lg flex items-center gap-1.5 text-[11px] font-semibold backdrop-blur-sm transition"
-        >
-          <Globe className="w-3.5 h-3.5 shrink-0" />
-          <span>Pesan Aplikasi di Sini</span>
-        </a>
-        <a
-          href={waUrl("Halo Sanjaya Motor Sport, saya ingin tanya stok unit motor.")}
-          className="px-4 py-3 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg flex items-center gap-2 text-xs font-bold shrink-0 transition"
-        >
-          <MessageCircle className="w-5 h-5" />
-          <span>Chat WA</span>
-        </a>
-      </div>
+      <a
+        href={PORTFOLIO_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="fixed bottom-5 left-5 z-30 px-3.5 py-2.5 rounded-full bg-slate-900/95 hover:bg-slate-800 text-amber-400 border border-amber-500/40 shadow-lg flex items-center gap-1.5 text-[11px] font-semibold backdrop-blur-sm transition"
+      >
+        <Globe className="w-3.5 h-3.5 shrink-0" />
+        <span>Pesan Aplikasi di Sini</span>
+      </a>
+
+      <a
+        href={waUrl("Halo Sanjaya Motor Sport, saya ingin tanya stok unit motor.")}
+        className="fixed bottom-5 right-5 z-30 px-4 py-3 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg flex items-center gap-2 text-xs font-bold transition"
+      >
+        <MessageCircle className="w-5 h-5" />
+        <span>Chat WA</span>
+      </a>
     </div>
   );
 }
