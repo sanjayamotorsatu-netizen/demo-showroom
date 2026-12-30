@@ -2,10 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { createClient } from "@supabase/supabase-js";
-import {
-  Sun, Moon, LogOut, Plus, Search, Upload, Download,
-  Trash2, X
-} from "lucide-react";
+import { Sun, Moon, LogOut, Plus, Search, Upload, Download, Trash2, X, RotateCcw } from "lucide-react";
 
 const SUPABASE_HOST = "eumtntpobiuflvcbkgdr";
 const supabase = createClient(
@@ -14,88 +11,68 @@ const supabase = createClient(
 );
 
 export interface Motor {
-  id: string;
-  created_at?: string;
-  nama_motor: string;
-  warna: string;
-  tahun: string;
-  no_polisi: string;
-  status: "Ready" | "Terjual" | "Titipan";
-  harga_tawar: number;
-  tanggal_masuk: string;
-  beli_dari: string;
-  alamat_penjual: string;
-  harga_beli: number;
-  nominal_pembelian: number;
-  pembiayaan: number;
-  tanggal_keluar: string;
-  jual_ke: string;
-  alamat_pembeli: string;
-  no_hp_pembeli: string;
-  harga_jual: number;
-  jumlah_bayar: number;
+  id: string; created_at?: string; nama_motor: string; warna: string; tahun: string;
+  no_polisi: string; status: "Ready" | "Terjual" | "Titipan"; harga_tawar: number;
+  tanggal_masuk: string; beli_dari: string; alamat_penjual: string; harga_beli: number;
+  nominal_pembelian: number; pembiayaan: number; tanggal_keluar: string; jual_ke: string;
+  alamat_pembeli: string; no_hp_pembeli: string; harga_jual: number; jumlah_bayar: number;
 }
+export interface Pembiayaan { id: string; motor_id: string; no_polisi: string; tanggal: string; nominal: number; keterangan: string; created_at?: string; }
+export interface CatatanModal { id: string; tanggal: string; jenis: "Tambah" | "Kurang"; keterangan: string; nominal: number; created_at?: string; }
+export interface PerkembanganModal { id: string; tanggal: string; stock_motor: number; piutang_motor: number; piutang_uang: number; uang_cash: number; uang_bank: number; utang: number; total_modal: number; hasil: number; created_at?: string; }
+export interface PiutangUang { id: string; tanggal: string; nama: string; keterangan: string; nominal: number; dibayar: number; created_at?: string; }
+export interface Pengeluaran { id: string; tanggal: string; keterangan: string; nominal: number; created_at?: string; }
 
-export interface Pembiayaan {
-  id: string;
-  motor_id: string;
-  no_polisi: string;
-  tanggal: string;
-  nominal: number;
-  keterangan: string;
-}
+type TableKey = "motor" | "pembiayaan" | "catatan_modal" | "perkembangan_modal" | "piutang_uang" | "pengeluaran";
+type BackupPayload = Partial<Record<TableKey, any[]>>;
 
-export interface CatatanModal {
-  id: string;
-  tanggal: string;
-  jenis: "Tambah" | "Kurang";
-  keterangan: string;
-  nominal: number;
-}
-
-export interface PerkembanganModal {
-  id: string;
-  tanggal: string;
-  stock_motor: number;
-  piutang_motor: number;
-  piutang_uang: number;
-  uang_cash: number;
-  uang_bank: number;
-  utang: number;
-  total_modal: number;
-  hasil: number;
-}
-
-export interface PiutangUang {
-  id: string;
-  tanggal: string;
-  nama: string;
-  keterangan: string;
-  nominal: number;
-  dibayar: number;
-}
-
-export interface Pengeluaran {
-  id: string;
-  tanggal: string;
-  keterangan: string;
-  nominal: number;
-}
+const TABLE_LABELS: Record<TableKey, string> = {
+  motor: "Motor", pembiayaan: "Pembiayaan", catatan_modal: "Catatan Modal",
+  perkembangan_modal: "Perkembangan Modal", piutang_uang: "Piutang Uang", pengeluaran: "Pengeluaran",
+};
+const DELETE_ORDER: TableKey[] = ["pembiayaan", "motor", "catatan_modal", "perkembangan_modal", "piutang_uang", "pengeluaran"];
+const RESTORE_ORDER: TableKey[] = ["motor", "pembiayaan", "catatan_modal", "perkembangan_modal", "piutang_uang", "pengeluaran"];
 
 const emptyForm: Omit<Motor, "id" | "created_at"> = {
-  nama_motor: "", warna: "", tahun: new Date().getFullYear().toString(),
-  no_polisi: "", status: "Ready", harga_tawar: 0,
-  tanggal_masuk: new Date().toISOString().split("T")[0],
-  beli_dari: "", alamat_penjual: "", harga_beli: 0, nominal_pembelian: 0,
-  pembiayaan: 0, tanggal_keluar: "", jual_ke: "", alamat_pembeli: "",
-  no_hp_pembeli: "", harga_jual: 0, jumlah_bayar: 0,
+  nama_motor: "", warna: "", tahun: new Date().getFullYear().toString(), no_polisi: "",
+  status: "Ready", harga_tawar: 0, tanggal_masuk: new Date().toISOString().split("T")[0],
+  beli_dari: "", alamat_penjual: "", harga_beli: 0, nominal_pembelian: 0, pembiayaan: 0,
+  tanggal_keluar: "", jual_ke: "", alamat_pembeli: "", no_hp_pembeli: "", harga_jual: 0, jumlah_bayar: 0,
 };
+
+const pad2 = (n: number) => String(n).padStart(2, "0");
 const fmtNum = (val: number | string) => {
   const num = typeof val === "number" ? val : Number(String(val).replace(/[^0-9]/g, ""));
   return num > 0 ? num.toLocaleString("id-ID") : "";
 };
-
 const parseNum = (str: string) => Number(String(str).replace(/[^0-9]/g, "")) || 0;
+const formatBackupStamp = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}_${pad2(d.getHours())}-${pad2(d.getMinutes())}`;
+const toDatetimeLocal = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}T${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+
+const isRowBeforeCutoff = (table: TableKey, row: any, cutoffMs: number): boolean => {
+  if (row?.created_at) {
+    const t = Date.parse(row.created_at);
+    if (!Number.isNaN(t)) return t <= cutoffMs;
+  }
+  const rawDate = table === "motor" ? (row?.tanggal_masuk || row?.tanggal_keluar) : row?.tanggal;
+  if (rawDate) {
+    const dStr = String(rawDate).slice(0, 10);
+    const t = new Date(`${dStr}T00:00:00`).getTime();
+    if (!Number.isNaN(t)) return t <= cutoffMs;
+  }
+  return true;
+};
+
+const normalizeRowDates = (table: TableKey, row: any) => {
+  const copy = { ...row };
+  if (table === "motor") {
+    copy.tanggal_masuk = copy.tanggal_masuk || null;
+    copy.tanggal_keluar = copy.tanggal_keluar || null;
+  } else {
+    copy.tanggal = copy.tanggal || null;
+  }
+  return copy;
+};
 
 export default function AdminPage() {
   const [session, setSession] = useState<any>(null);
@@ -114,7 +91,7 @@ export default function AdminPage() {
   const [activeTab, setActiveTab] = useState<string>("utama");
   const [searchQuery, setSearchQuery] = useState("");
   const [periodFilter, setPeriodFilter] = useState<string>("ALL");
-  const [selectedMonth, setSelectedMonth] = useState<string>(String(new Date().getMonth() + 1).padStart(2, "0"));
+  const [selectedMonth, setSelectedMonth] = useState<string>(pad2(new Date().getMonth() + 1));
   const [selectedYear, setSelectedYear] = useState<string>(String(new Date().getFullYear()));
 
   const [detailMotor, setDetailMotor] = useState<Motor | null>(null);
@@ -147,11 +124,22 @@ export default function AdminPage() {
   const [outNominal, setOutNominal] = useState(0);
 
   const [pTanggal, setPTanggal] = useState(new Date().toISOString().split("T")[0]);
-  const [pPiutangUang, setPPiutangUang] = useState(0);
   const [pCash, setPCash] = useState(0);
   const [pBank, setPBank] = useState(0);
   const [selectedPerputaran, setSelectedPerputaran] = useState<PerkembanganModal | null>(null);
+
+  const [showDeleteAllModal, setShowDeleteAllModal] = useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = useState("");
+  const [deleteAllLoading, setDeleteAllLoading] = useState(false);
+
+  const [showRestoreModal, setShowRestoreModal] = useState(false);
+  const [restoreFileName, setRestoreFileName] = useState("");
+  const [restoreData, setRestoreData] = useState<BackupPayload | null>(null);
+  const [restoreCutoff, setRestoreCutoff] = useState("");
+  const [restoreLoading, setRestoreLoading] = useState(false);
+
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const restoreFileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -174,13 +162,14 @@ export default function AdminPage() {
       supabase.from("piutang_uang").select("*").order("tanggal", { ascending: false }),
       supabase.from("pengeluaran").select("*").order("tanggal", { ascending: false }),
     ]);
-    if (mRes.data) setMotors(mRes.data as Motor[]);
-    if (pRes.data) setPembiayaanList(pRes.data as Pembiayaan[]);
-    if (modRes.data) setModalList(modRes.data as CatatanModal[]);
-    if (perpRes.data) setPerputaranList(perpRes.data as PerkembanganModal[]);
-    if (puRes.data) setPiutangUangList(puRes.data as PiutangUang[]);
-    if (outRes.data) setPengeluaranList(outRes.data as Pengeluaran[]);
+    setMotors((mRes.data as Motor[]) || []);
+    setPembiayaanList((pRes.data as Pembiayaan[]) || []);
+    setModalList((modRes.data as CatatanModal[]) || []);
+    setPerputaranList((perpRes.data as PerkembanganModal[]) || []);
+    setPiutangUangList((puRes.data as PiutangUang[]) || []);
+    setPengeluaranList((outRes.data as Pengeluaran[]) || []);
   };
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setAuthLoading(true);
@@ -191,12 +180,7 @@ export default function AdminPage() {
 
   const handleSaveMotor = async (e: React.FormEvent) => {
     e.preventDefault();
-    const payload = {
-      ...formData,
-      no_polisi: formData.no_polisi.toUpperCase().trim(),
-      tanggal_masuk: formData.tanggal_masuk || null,
-      tanggal_keluar: formData.tanggal_keluar || null,
-    };
+    const payload = { ...formData, no_polisi: formData.no_polisi.toUpperCase().trim(), tanggal_masuk: formData.tanggal_masuk || null, tanggal_keluar: formData.tanggal_keluar || null };
     if (editingId) {
       const { error } = await supabase.from("motor").update(payload).eq("id", editingId);
       if (error) return alert("Gagal update: " + error.message);
@@ -204,15 +188,13 @@ export default function AdminPage() {
       const { error } = await supabase.from("motor").insert([payload]);
       if (error) return alert("Gagal tambah: " + error.message);
     }
-    setShowModal(false); setEditingId(null); setDetailMotor(null); setFormData(emptyForm);
-    fetchAllData();
+    setShowModal(false); setEditingId(null); setDetailMotor(null); setFormData(emptyForm); fetchAllData();
   };
 
   const handleDeleteMotor = async (id: string) => {
     if (!confirm("Yakin hapus data unit ini?")) return;
     await supabase.from("motor").delete().eq("id", id);
-    setDetailMotor(null);
-    fetchAllData();
+    setDetailMotor(null); fetchAllData();
   };
 
   const handlePayInstallment = async (e: React.FormEvent) => {
@@ -222,109 +204,68 @@ export default function AdminPage() {
     if (type === "piutang_uang") {
       await supabase.from("piutang_uang").update({ dibayar: (Number(item.dibayar) || 0) + payAmount }).eq("id", item.id);
     } else {
-      const updateObj = type === "piutang"
-        ? { jumlah_bayar: (Number(item.jumlah_bayar) || 0) + payAmount }
-        : { nominal_pembelian: (Number(item.nominal_pembelian) || 0) + payAmount };
+      const updateObj = type === "piutang" ? { jumlah_bayar: (Number(item.jumlah_bayar) || 0) + payAmount } : { nominal_pembelian: (Number(item.nominal_pembelian) || 0) + payAmount };
       await supabase.from("motor").update(updateObj).eq("id", item.id);
     }
-    setPayModal(null); setPayAmount(0);
-    fetchAllData();
+    setPayModal(null); setPayAmount(0); fetchAllData();
   };
 
   const handleAddPembiayaan = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedBiayaMotor) return alert("Pilih unit motor dari daftar stok terlebih dahulu!");
-    await supabase.from("pembiayaan").insert([{
-      motor_id: selectedBiayaMotor.id, no_polisi: selectedBiayaMotor.no_polisi,
-      tanggal: biayaTanggal, nominal: biayaNominal, keterangan: biayaKet,
-    }]);
-    await supabase.from("motor").update({
-      pembiayaan: (Number(selectedBiayaMotor.pembiayaan) || 0) + biayaNominal,
-    }).eq("id", selectedBiayaMotor.id);
-    setShowBiayaModal(false); setSelectedBiayaMotor(null); setBiayaSearch(""); setBiayaNominal(0); setBiayaKet("");
-    fetchAllData();
+    await supabase.from("pembiayaan").insert([{ motor_id: selectedBiayaMotor.id, no_polisi: selectedBiayaMotor.no_polisi, tanggal: biayaTanggal, nominal: biayaNominal, keterangan: biayaKet }]);
+    await supabase.from("motor").update({ pembiayaan: (Number(selectedBiayaMotor.pembiayaan) || 0) + biayaNominal }).eq("id", selectedBiayaMotor.id);
+    setShowBiayaModal(false); setSelectedBiayaMotor(null); setBiayaSearch(""); setBiayaNominal(0); setBiayaKet(""); fetchAllData();
   };
 
   const handleDeletePembiayaan = async (p: Pembiayaan) => {
     if (!confirm("Hapus rincian biaya ini?")) return;
     await supabase.from("pembiayaan").delete().eq("id", p.id);
     const target = motors.find((m) => m.id === p.motor_id);
-    if (target) {
-      await supabase.from("motor").update({
-        pembiayaan: Math.max(0, (Number(target.pembiayaan) || 0) - (Number(p.nominal) || 0)),
-      }).eq("id", target.id);
-    }
+    if (target) await supabase.from("motor").update({ pembiayaan: Math.max(0, (Number(target.pembiayaan) || 0) - (Number(p.nominal) || 0)) }).eq("id", target.id);
     fetchAllData();
   };
+
   const handleDeleteRecord = async (table: string, id: string) => {
     if (!confirm("Yakin ingin menghapus data ini?")) return;
-    await supabase.from(table).delete().eq("id", id);
-    fetchAllData();
+    await supabase.from(table).delete().eq("id", id); fetchAllData();
   };
 
   const handleEditPiutang = async (p: PiutangUang) => {
-    setPuTanggal(p.tanggal);
-    setPuNama(p.nama);
-    setPuKet(p.keterangan || "");
-    setPuNominal(Number(p.nominal) || 0);
-    await supabase.from("piutang_uang").delete().eq("id", p.id);
-    fetchAllData();
+    setPuTanggal(p.tanggal); setPuNama(p.nama); setPuKet(p.keterangan || ""); setPuNominal(Number(p.nominal) || 0);
+    await supabase.from("piutang_uang").delete().eq("id", p.id); fetchAllData();
   };
-
   const handleEditPengeluaran = async (o: any) => {
-    setOutTanggal(o.tanggal);
-    setOutKet(o.keterangan || "");
-    setOutNominal(Number(o.nominal) || 0);
-    await supabase.from("pengeluaran").delete().eq("id", o.id);
-    fetchAllData();
+    setOutTanggal(o.tanggal); setOutKet(o.keterangan || ""); setOutNominal(Number(o.nominal) || 0);
+    await supabase.from("pengeluaran").delete().eq("id", o.id); fetchAllData();
   };
-
   const handleEditModal = async (item: any) => {
-    setMTanggal(item.tanggal);
-    setMJenis(item.jenis);
-    setMKet(item.keterangan || "");
-    setMNominal(Number(item.nominal) || 0);
-    await supabase.from("catatan_modal").delete().eq("id", item.id);
-    fetchAllData();
+    setMTanggal(item.tanggal); setMJenis(item.jenis); setMKet(item.keterangan || ""); setMNominal(Number(item.nominal) || 0);
+    await supabase.from("catatan_modal").delete().eq("id", item.id); fetchAllData();
   };
-
   const handleEditPerputaran = async (p: any) => {
-    setPTanggal(p.tanggal);
-    setPCash(Number(p.uang_cash) || 0);
-    setPBank(Number(p.uang_bank) || 0);
-    await supabase.from("perkembangan_modal").delete().eq("id", p.id);
-    fetchAllData();
+    setPTanggal(p.tanggal); setPCash(Number(p.uang_cash) || 0); setPBank(Number(p.uang_bank) || 0);
+    await supabase.from("perkembangan_modal").delete().eq("id", p.id); fetchAllData();
   };
 
   const handleAddModalRecord = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (mNominal <= 0) return;
+    e.preventDefault(); if (mNominal <= 0) return;
     await supabase.from("catatan_modal").insert([{ tanggal: mTanggal, jenis: mJenis, keterangan: mKet, nominal: mNominal }]);
-    setMKet(""); setMNominal(0);
-    fetchAllData();
+    setMKet(""); setMNominal(0); fetchAllData();
   };
-
   const handleAddPiutangUang = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (puNominal <= 0) return;
+    e.preventDefault(); if (puNominal <= 0) return;
     await supabase.from("piutang_uang").insert([{ tanggal: puTanggal, nama: puNama, keterangan: puKet, nominal: puNominal, dibayar: 0 }]);
-    setPuNama(""); setPuKet(""); setPuNominal(0);
-    fetchAllData();
+    setPuNama(""); setPuKet(""); setPuNominal(0); fetchAllData();
+  };
+  const handleAddPengeluaran = async (e: React.FormEvent) => {
+    e.preventDefault(); if (outNominal <= 0) return;
+    await supabase.from("pengeluaran").insert([{ tanggal: outTanggal, keterangan: outKet, nominal: outNominal }]);
+    setOutKet(""); setOutNominal(0); fetchAllData();
   };
 
-  const handleAddPengeluaran = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (outNominal <= 0) return;
-    await supabase.from("pengeluaran").insert([{ tanggal: outTanggal, keterangan: outKet, nominal: outNominal }]);
-    setOutKet(""); setOutNominal(0);
-    fetchAllData();
-  };
   const rp = (n: number) => "Rp " + (Number(n) || 0).toLocaleString("id-ID");
-  const calcLama = (masuk?: string, keluar?: string) => {
-    if (!masuk) return 0;
-    const end = keluar ? new Date(keluar).getTime() : Date.now();
-    return Math.max(0, Math.floor((end - new Date(masuk).getTime()) / 86400000));
-  };
+  const calcLama = (masuk?: string, keluar?: string) => !masuk ? 0 : Math.max(0, Math.floor(((keluar ? new Date(keluar).getTime() : Date.now()) - new Date(masuk).getTime()) / 86400000));
   const hargaJadi = (m: Motor) => (Number(m.harga_beli) || 0) + (Number(m.pembiayaan) || 0);
   const labaBersih = (m: Motor) => (m.status === "Terjual" ? (Number(m.harga_jual) || 0) - hargaJadi(m) : 0);
   const sisaUtang = (m: Motor) => Math.max(0, (Number(m.harga_beli) || 0) - (Number(m.nominal_pembelian) || 0));
@@ -340,16 +281,15 @@ export default function AdminPage() {
   const totalPengeluaran = useMemo(() => pengeluaranList.reduce((a, o) => a + (Number(o.nominal) || 0), 0), [pengeluaranList]);
 
   const handleSavePerputaran = async (e: React.FormEvent) => {
-  e.preventDefault();
-  const hasil = (totalNilaiStock + totalPiutangMotor + totalPiutangUangAktif + pCash + pBank - totalUtangBeli) - totalModalAktif;
-  await supabase.from("perkembangan_modal").insert([{
-    tanggal: pTanggal, stock_motor: totalNilaiStock, piutang_motor: totalPiutangMotor,
-    piutang_uang: totalPiutangUangAktif, uang_cash: pCash, uang_bank: pBank, utang: totalUtangBeli,
-    pengeluaran: totalPengeluaran, total_modal: totalModalAktif, hasil,
-  }]);
-  setPCash(0); setPBank(0);
-  fetchAllData();
-};
+    e.preventDefault();
+    const hasil = (totalNilaiStock + totalPiutangMotor + totalPiutangUangAktif + pCash + pBank - totalUtangBeli) - totalModalAktif;
+    await supabase.from("perkembangan_modal").insert([{
+      tanggal: pTanggal, stock_motor: totalNilaiStock, piutang_motor: totalPiutangMotor,
+      piutang_uang: totalPiutangUangAktif, uang_cash: pCash, uang_bank: pBank, utang: totalUtangBeli,
+      pengeluaran: totalPengeluaran, total_modal: totalModalAktif, hasil,
+    }]);
+    setPCash(0); setPBank(0); fetchAllData();
+  };
 
   const handleBackupCSV = () => {
     const headers = Object.keys(emptyForm);
@@ -357,76 +297,231 @@ export default function AdminPage() {
     const blob = new Blob([[headers.join(","), ...rows].join("\n")], { type: "text/csv" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = "backup_sanjaya_motor_" + new Date().toISOString().slice(0, 10) + ".csv";
+    a.download = `backup-sanjaya-${formatBackupStamp(new Date())}.csv`;
     a.click();
+    URL.revokeObjectURL(a.href);
+  };
+
+  const handleBackupJSON = () => {
+    const now = new Date();
+    const backup = {
+      app: "Sanjaya Motor Sport", version: 1, exported_at: now.toISOString(),
+      data: { motor: motors, pembiayaan: pembiayaanList, catatan_modal: modalList, perkembangan_modal: perputaranList, piutang_uang: piutangUangList, pengeluaran: pengeluaranList },
+    };
+    const blob = new Blob([JSON.stringify(backup, null, 2)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `backup-sanjaya-${formatBackupStamp(now)}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
   };
 
   const handleImportCSV = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (!file.name.toLowerCase().endsWith(".csv")) {
+      alert("Peringatan: File harus berformat .csv!\nFile yang Anda pilih: " + file.name);
+      e.target.value = "";
+      return;
+    }
     const reader = new FileReader();
+    reader.onerror = () => { alert("Gagal membaca file CSV."); e.target.value = ""; };
     reader.onload = async (ev) => {
-      const text = String(ev.target?.result || "");
-      const lines = text.split(/\r?\n/).filter((l) => l.trim());
-      if (lines.length < 2) return alert("File CSV kosong!");
-      const parseCSVLine = (line: string) => {
-        const res: string[] = []; let cur = "", inQ = false;
-        for (let i = 0; i < line.length; i++) {
-          const ch = line[i];
-          if (ch === '"') inQ = !inQ;
-          else if (ch === "," && !inQ) { res.push(cur.trim()); cur = ""; }
-          else cur += ch;
+      try {
+        const text = String(ev.target?.result || "").replace(/^\uFEFF/, "");
+        const lines = text.split(/\r?\n/).filter((l) => l.trim());
+        if (lines.length < 2) return alert("File CSV kosong!");
+        const parseCSVLine = (line: string) => {
+          const res: string[] = []; let cur = "", inQ = false;
+          for (let i = 0; i < line.length; i++) {
+            const ch = line[i];
+            if (ch === '"') { if (inQ && line[i + 1] === '"') { cur += '"'; i++; } else inQ = !inQ; }
+            else if (ch === "," && !inQ) { res.push(cur.trim()); cur = ""; }
+            else cur += ch;
+          }
+          res.push(cur.trim());
+          return res.map((v) => v.replace(/^"|"$/g, "").trim());
+        };
+        const parseRp = (v?: string) => (!v || v.trim() === "-" || v.includes("Rp -")) ? 0 : (v.includes("(") || v.trim().startsWith("-") ? -(Number(v.replace(/[^0-9]/g, "")) || 0) : (Number(v.replace(/[^0-9]/g, "")) || 0));
+        const parseTgl = (v?: string) => {
+          if (!v) return null;
+          if (/^\d{4}-\d{2}-\d{2}$/.test(v.trim())) return v.trim();
+          const p = v.trim().split(/[-/]/);
+          return (p.length === 3 && p[2].length === 4) ? p[2] + "-" + p[1].padStart(2, "0") + "-" + p[0].padStart(2, "0") : null;
+        };
+        const headers = parseCSVLine(lines[0]).map((h) => h.toLowerCase().replace(/_/g, " "));
+        if (headers.includes("keterangan") && !headers.includes("tanggal masuk")) {
+          const pRecords = lines.slice(1).map((line) => {
+            const cols = parseCSVLine(line);
+            const get = (k: string) => { const i = headers.findIndex((h) => h.includes(k)); return i >= 0 ? cols[i] : ""; };
+            const plat = get("polisi").toUpperCase(); const tgl = parseTgl(get("tanggal")); const nom = parseRp(get("nominal"));
+            if (!plat || !nom) return null;
+            const matching = motors.filter((m) => m.no_polisi?.toUpperCase().trim() === plat).sort((a, b) => (b.tanggal_masuk || "").localeCompare(a.tanggal_masuk || ""));
+            const target = matching.find((m) => !m.tanggal_masuk || !tgl || m.tanggal_masuk <= tgl) || matching[0];
+            return { motor_id: target?.id || null, no_polisi: plat, tanggal: tgl, nominal: nom, keterangan: get("keterangan") };
+          }).filter(Boolean);
+          if (!pRecords.length) return alert("Tidak ada data pembiayaan valid di CSV.");
+          const { error } = await supabase.from("pembiayaan").insert(pRecords);
+          if (error) alert("Gagal impor pembiayaan: " + error.message); else { alert("Sukses impor " + pRecords.length + " pembiayaan!"); await fetchAllData(); }
+          return;
         }
-        res.push(cur.trim());
-        return res.map((v) => v.replace(/^"|"$/g, "").trim());
-      };
-      const parseRp = (v?: string) => (!v || v.trim() === "-" || v.includes("Rp -")) ? 0 : (v.includes("(") || v.trim().startsWith("-") ? -(Number(v.replace(/[^0-9]/g, "")) || 0) : (Number(v.replace(/[^0-9]/g, "")) || 0));
-      const parseTgl = (v?: string) => {
-        if (!v) return null;
-        if (/^\d{4}-\d{2}-\d{2}$/.test(v.trim())) return v.trim();
-        const p = v.trim().split(/[-/]/);
-        return (p.length === 3 && p[2].length === 4) ? p[2] + "-" + p[1].padStart(2, "0") + "-" + p[0].padStart(2, "0") : null;
-      };
-      const headers = parseCSVLine(lines[0]).map((h) => h.toLowerCase());
-      if (headers.includes("keterangan") && !headers.includes("tanggal masuk")) {
-        const pRecords = lines.slice(1).map((line) => {
+        const records = lines.slice(1).map((line) => {
           const cols = parseCSVLine(line);
           const get = (k: string) => { const i = headers.findIndex((h) => h.includes(k)); return i >= 0 ? cols[i] : ""; };
-          const plat = get("polisi").toUpperCase(); const tgl = parseTgl(get("tanggal")); const nom = parseRp(get("nominal"));
-          if (!plat || !nom) return null;
-          const matching = motors.filter((m) => m.no_polisi?.toUpperCase().trim() === plat).sort((a, b) => (b.tanggal_masuk || "").localeCompare(a.tanggal_masuk || ""));
-          const target = matching.find((m) => !m.tanggal_masuk || !tgl || m.tanggal_masuk <= tgl) || matching[0];
-          return { motor_id: target?.id || null, no_polisi: plat, tanggal: tgl, nominal: nom, keterangan: get("keterangan") };
+          const nama = get("nama"); if (!nama) return null;
+          const tglMasuk = parseTgl(get("tanggal masuk")); const tglKeluar = parseTgl(get("tanggal keluar")); const beliDari = get("beli dari");
+          const rawStatus = get("status").toLowerCase();
+          let status: "Ready" | "Terjual" | "Titipan" = "Ready";
+          if (rawStatus.includes("terjual") || tglKeluar) status = "Terjual";
+          else if (rawStatus.includes("titip") || beliDari.toUpperCase().includes("TITIPAN")) status = "Titipan";
+          const hargaBeli = parseRp(get("harga beli")); const nomBeliRaw = get("nominal pembelian");
+          const hargaJual = parseRp(get("harga jual")); const dpRaw = get("jumlah bayar");
+          return {
+            ...emptyForm, nama_motor: nama, warna: get("warna"), tahun: get("tahun") || "2026", no_polisi: get("polisi").toUpperCase(), status,
+            harga_tawar: parseRp(get("harga tawar")), tanggal_masuk: tglMasuk, beli_dari: beliDari, alamat_penjual: get("alamat"),
+            harga_beli: hargaBeli, nominal_pembelian: nomBeliRaw ? parseRp(nomBeliRaw) : hargaBeli, pembiayaan: parseRp(get("pembiayaan")),
+            tanggal_keluar: tglKeluar, jual_ke: get("jual ke"), alamat_pembeli: get("alamat pembeli"), no_hp_pembeli: get("no hp"),
+            harga_jual: hargaJual, jumlah_bayar: dpRaw ? parseRp(dpRaw) : (status === "Terjual" ? hargaJual : 0),
+          };
         }).filter(Boolean);
-        const { error } = await supabase.from("pembiayaan").insert(pRecords);
-        if (error) alert("Gagal: " + error.message); else { alert("Sukses impor " + pRecords.length + " pembiayaan!"); fetchAllData(); }
-        e.target.value = ""; return;
+        if (!records.length) return alert("Tidak ada data motor valid di CSV.");
+        const { error } = await supabase.from("motor").insert(records);
+        if (error) alert("Gagal impor motor: " + error.message); else { alert("Sukses impor " + records.length + " data motor!"); await fetchAllData(); }
+      } catch (err: any) {
+        alert("Gagal memproses CSV: " + (err?.message || String(err)));
+      } finally {
+        e.target.value = "";
       }
-      const records = lines.slice(1).map((line) => {
-        const cols = parseCSVLine(line);
-        const get = (k: string) => { const i = headers.findIndex((h) => h.includes(k)); return i >= 0 ? cols[i] : ""; };
-        const nama = get("nama"); if (!nama) return null;
-        const tglMasuk = parseTgl(get("tanggal masuk")); const tglKeluar = parseTgl(get("tanggal keluar")); const beliDari = get("beli dari");
-        const rawStatus = get("status").toLowerCase();
-        let status: "Ready" | "Terjual" | "Titipan" = "Ready";
-        if (rawStatus.includes("terjual") || tglKeluar) status = "Terjual";
-        else if (rawStatus.includes("titip") || beliDari.toUpperCase().includes("TITIPAN")) status = "Titipan";
-        const hargaBeli = parseRp(get("harga beli")); const nomBeliRaw = get("nominal pembelian");
-        const hargaJual = parseRp(get("harga jual")); const dpRaw = get("jumlah bayar");
-        return {
-          ...emptyForm, nama_motor: nama, warna: get("warna"), tahun: get("tahun") || "2026", no_polisi: get("polisi").toUpperCase(), status,
-          harga_tawar: parseRp(get("harga tawar")), tanggal_masuk: tglMasuk, beli_dari: beliDari, alamat_penjual: get("alamat"),
-          harga_beli: hargaBeli, nominal_pembelian: nomBeliRaw ? parseRp(nomBeliRaw) : hargaBeli, pembiayaan: parseRp(get("pembiayaan")),
-          tanggal_keluar: tglKeluar, jual_ke: get("jual ke"), alamat_pembeli: get("alamat pembeli"), no_hp_pembeli: get("no hp"),
-          harga_jual: hargaJual, jumlah_bayar: dpRaw ? parseRp(dpRaw) : (status === "Terjual" ? hargaJual : 0),
-        };
-      }).filter(Boolean);
-      const { error } = await supabase.from("motor").insert(records);
-      if (error) alert("Gagal impor: " + error.message); else { alert("Sukses impor " + records.length + " data motor!"); fetchAllData(); }
-      e.target.value = "";
     };
     reader.readAsText(file);
   };
+
+  const handleDeleteAllData = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (deleteConfirmText.trim().toUpperCase() !== "HAPUS") return alert('Ketik kata "HAPUS" untuk konfirmasi!');
+    if (!confirm("KONFIRMASI AKHIR: Hapus SELURUH data di semua tabel Supabase? Tidak bisa dibatalkan!")) return;
+    setDeleteAllLoading(true);
+    try {
+      const summary: string[] = []; const errors: string[] = [];
+      for (const tbl of DELETE_ORDER) {
+        const { error, count } = await supabase.from(tbl).delete({ count: "exact" }).not("id", "is", null);
+        if (error) errors.push(`${TABLE_LABELS[tbl]}: ${error.message}`);
+        else summary.push(`${TABLE_LABELS[tbl]}: ${count ?? 0} terhapus`);
+      }
+      setDetailMotor(null); setSelectedPerputaran(null);
+      await fetchAllData();
+      setShowDeleteAllModal(false); setDeleteConfirmText("");
+      alert("Hapus semua selesai!\n\n" + summary.join("\n") + (errors.length ? "\n\nError:\n" + errors.join("\n") : ""));
+    } catch (err: any) {
+      alert("Gagal hapus semua data: " + (err?.message || String(err)));
+    } finally {
+      setDeleteAllLoading(false);
+    }
+  };
+
+  const handleSelectRestoreFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!file.name.toLowerCase().endsWith(".json")) {
+      alert("Peringatan: File pemulihan harus berformat .json!\nFile yang Anda pilih: " + file.name);
+      e.target.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = () => { alert("Gagal membaca file JSON."); e.target.value = ""; };
+    reader.onload = (ev) => {
+      try {
+        const parsed = JSON.parse(String(ev.target?.result || "").replace(/^\uFEFF/, ""));
+        const payload: BackupPayload = {};
+        if (Array.isArray(parsed)) payload.motor = parsed;
+        else if (parsed && typeof parsed === "object") {
+          const src = parsed.data && typeof parsed.data === "object" ? parsed.data : parsed;
+          RESTORE_ORDER.forEach((tbl) => { if (Array.isArray(src[tbl])) payload[tbl] = src[tbl]; });
+        }
+        const total = Object.values(payload).reduce((acc, arr) => acc + (arr?.length || 0), 0);
+        if (total === 0) return alert("File JSON tidak berisi data pembukuan yang valid.");
+
+        let initDate = new Date();
+        if (parsed?.exported_at && !Number.isNaN(Date.parse(parsed.exported_at))) {
+          initDate = new Date(parsed.exported_at);
+        } else {
+          const m = file.name.match(/(\d{4}-\d{2}-\d{2})[_T ](\d{2})[-:](\d{2})/);
+          if (m) {
+            const d = new Date(`${m[1]}T${m[2]}:${m[3]}:00`);
+            if (!Number.isNaN(d.getTime())) initDate = d;
+          }
+        }
+        setRestoreData(payload);
+        setRestoreFileName(file.name);
+        setRestoreCutoff(toDatetimeLocal(initDate));
+        setShowRestoreModal(true);
+      } catch (err: any) {
+        alert("Format file JSON rusak / tidak valid: " + (err?.message || String(err)));
+      } finally {
+        e.target.value = "";
+      }
+    };
+    reader.readAsText(file);
+  };
+
+  const restoreCutoffMs = useMemo(() => {
+    if (!restoreCutoff) return Number.POSITIVE_INFINITY;
+    const t = new Date(restoreCutoff).getTime();
+    return Number.isNaN(t) ? Number.POSITIVE_INFINITY : t + 59999;
+  }, [restoreCutoff]);
+
+  const restorePreviewCounts = useMemo(() => {
+    const res: Partial<Record<TableKey, number>> = {};
+    if (!restoreData) return res;
+    RESTORE_ORDER.forEach((tbl) => {
+      res[tbl] = (restoreData[tbl] || []).filter((r) => isRowBeforeCutoff(tbl, r, restoreCutoffMs)).length;
+    });
+    return res;
+  }, [restoreData, restoreCutoffMs]);
+
+  const totalRestorePreview = useMemo(() => Object.values(restorePreviewCounts).reduce((a, b) => a + (b || 0), 0), [restorePreviewCounts]);
+
+  const handleRestoreNow = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!restoreData || !restoreCutoff) return alert("Pilih file backup dan tentukan tanggal & jam batas pemulihan!");
+    const displayTime = restoreCutoff.replace("T", " ");
+    if (!confirm(`PERINGATAN: Seluruh data saat ini di Supabase akan DIGANTI dengan kondisi data backup sampai ${displayTime} (${totalRestorePreview} baris).\n\nData yang dibuat setelah jam tersebut tidak akan dipulihkan. Lanjutkan?`)) return;
+
+    setRestoreLoading(true);
+    try {
+      const errors: string[] = [];
+      const summary: string[] = [];
+      for (const tbl of DELETE_ORDER) {
+        const { error } = await supabase.from(tbl).delete().not("id", "is", null);
+        if (error) errors.push(`Kosongkan ${TABLE_LABELS[tbl]}: ${error.message}`);
+      }
+      if (errors.length === 0) {
+        for (const tbl of RESTORE_ORDER) {
+          const rows = (restoreData[tbl] || [])
+            .filter((r) => isRowBeforeCutoff(tbl, r, restoreCutoffMs))
+            .map((r) => normalizeRowDates(tbl, r));
+          if (!rows.length) { summary.push(`${TABLE_LABELS[tbl]}: 0 data`); continue; }
+          let inserted = 0;
+          for (let i = 0; i < rows.length; i += 500) {
+            const chunk = rows.slice(i, i + 500);
+            const { error } = await supabase.from(tbl).insert(chunk);
+            if (error) errors.push(`Pulihkan ${TABLE_LABELS[tbl]}: ${error.message}`);
+            else inserted += chunk.length;
+          }
+          summary.push(`${TABLE_LABELS[tbl]}: ${inserted} data dipulihkan`);
+        }
+      }
+      setDetailMotor(null); setSelectedPerputaran(null);
+      await fetchAllData();
+      alert((errors.length ? "Pemulihan selesai dengan catatan:\n\n" : "Pemulihan riwayat versi BERHASIL!\n\n") + summary.join("\n") + (errors.length ? "\n\nError:\n" + errors.join("\n") : ""));
+      if (!errors.length) { setShowRestoreModal(false); setRestoreData(null); setRestoreFileName(""); }
+    } catch (err: any) {
+      alert("Gagal memulihkan data: " + (err?.message || String(err)));
+    } finally {
+      setRestoreLoading(false);
+    }
+  };
+
   const ymFilter = selectedYear + "-" + selectedMonth;
   const filteredMotors = useMemo(() => {
     const q = searchQuery.toLowerCase();
@@ -468,19 +563,12 @@ export default function AdminPage() {
   }
 
   const tabs = [
-    { id: "utama", label: "Utama" },
-    { id: "masuk", label: "Motor Masuk" },
-    { id: "keluar", label: "Motor Keluar" },
-    { id: "stock", label: "Stock (" + stockMotors.length + ")" },
-    { id: "lama", label: "Stok >30hr" },
-    { id: "pembiayaan", label: "Pembiayaan" },
-    { id: "piutang", label: "Piutang Motor" },
-    { id: "laporan", label: "Laporan Bulanan" },
-    { id: "piutang_uang", label: "Piutang Uang" },
-    { id: "modal", label: "Catatan Modal" },
-    { id: "perputaran", label: "Perputaran Modal" },
-    { id: "pengeluaran", label: "Pengeluaran" },
-      ];
+    { id: "utama", label: "Utama" }, { id: "masuk", label: "Motor Masuk" }, { id: "keluar", label: "Motor Keluar" },
+    { id: "stock", label: "Stock (" + stockMotors.length + ")" }, { id: "lama", label: "Stok >30hr" },
+    { id: "pembiayaan", label: "Pembiayaan" }, { id: "piutang", label: "Piutang Motor" },
+    { id: "laporan", label: "Laporan Bulanan" }, { id: "piutang_uang", label: "Piutang Uang" },
+    { id: "modal", label: "Catatan Modal" }, { id: "perputaran", label: "Perputaran Modal" }, { id: "pengeluaran", label: "Pengeluaran" },
+  ];
 
   const cardBg = darkMode ? "bg-slate-900 border-slate-800 text-white" : "bg-white border-slate-300 text-slate-900 shadow-sm";
   const inputBg = darkMode ? "bg-slate-800 border-slate-700 text-white" : "bg-slate-100 border-slate-300 text-slate-900";
@@ -490,49 +578,39 @@ export default function AdminPage() {
       <header className={"sticky top-0 z-20 px-4 py-3 border-b flex items-center justify-between gap-2 " + (darkMode ? "border-slate-800 bg-slate-900 text-white" : "border-slate-300 bg-white text-slate-900")}>
         <div className="font-bold text-amber-500 text-sm">SANJAYA MOTOR SPORT</div>
         <div className="flex items-center gap-1.5">
-          <input ref={fileInputRef} type="file" accept=".csv" onChange={handleImportCSV} className="hidden" />
+          <input ref={fileInputRef} type="file" accept="*/*" onChange={handleImportCSV} className="hidden" />
+          <input ref={restoreFileInputRef} type="file" accept="*/*" onChange={handleSelectRestoreFile} className="hidden" />
           <button onClick={() => fileInputRef.current?.click()} className="px-2 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold flex items-center gap-1"><Upload className="w-3.5 h-3.5" /> CSV</button>
-          <button onClick={handleBackupCSV} className="px-2 py-1.5 rounded-lg bg-sky-600 text-white text-xs font-semibold flex items-center gap-1"><Download className="w-3.5 h-3.5" /> Backup</button>
+          <button onClick={handleBackupJSON} className="px-2 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-xs font-bold flex items-center gap-1"><Download className="w-3.5 h-3.5" /> Backup</button>
           <button onClick={() => setDarkMode(!darkMode)} className={"p-1.5 rounded-lg " + (darkMode ? "bg-slate-800" : "bg-slate-200")}>{darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-700" />}</button>
           <button onClick={() => supabase.auth.signOut()} className="p-1.5 rounded-lg bg-rose-600/90 text-white"><LogOut className="w-4 h-4" /></button>
         </div>
       </header>
 
+      <div className={"flex overflow-x-auto gap-2 px-4 py-2 border-b items-center " + (darkMode ? "bg-slate-900/50 border-slate-800" : "bg-slate-50 border-slate-300")}>
+        <button onClick={handleBackupCSV} className="px-2.5 py-1.5 rounded-lg bg-sky-600/20 text-sky-500 border border-sky-500/30 text-xs font-semibold whitespace-nowrap flex items-center gap-1"><Download className="w-3.5 h-3.5" /> Backup CSV</button>
+        <button onClick={() => restoreFileInputRef.current?.click()} className="px-2.5 py-1.5 rounded-lg bg-indigo-600/20 text-indigo-400 border border-indigo-500/30 text-xs font-semibold whitespace-nowrap flex items-center gap-1"><RotateCcw className="w-3.5 h-3.5" /> Pulihkan Data</button>
+        <button onClick={() => { setDeleteConfirmText(""); setShowDeleteAllModal(true); }} className="px-2.5 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-semibold whitespace-nowrap flex items-center gap-1"><Trash2 className="w-3.5 h-3.5" /> Hapus Semua Data</button>
+      </div>
+
       <div className={"flex overflow-x-auto gap-2 px-4 py-3 border-b " + (darkMode ? "bg-slate-900/70 border-slate-800" : "bg-white border-slate-300")}>
         {tabs.map((t) => (
-          <button key={t.id} onClick={() => setActiveTab(t.id)} className={"px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap " + (activeTab === t.id ? "bg-amber-500 text-slate-950" : darkMode ? "bg-slate-800 text-slate-300" : "bg-slate-200 text-slate-700")}>
-            {t.label}
-          </button>
+          <button key={t.id} onClick={() => setActiveTab(t.id)} className={"px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap " + (activeTab === t.id ? "bg-amber-500 text-slate-950" : darkMode ? "bg-slate-800 text-slate-300" : "bg-slate-200 text-slate-700")}>{t.label}</button>
         ))}
       </div>
 
       <main className="p-4 max-w-4xl mx-auto space-y-4">
-                {activeTab === "utama" && (
+        {activeTab === "utama" && (
           <div className="space-y-4">
             <div className="grid grid-cols-2 gap-3">
-              <div className={"p-3.5 rounded-2xl border " + cardBg}>
-                <div className="text-xs text-slate-400">Laba Bersih (Terjual)</div>
-                <div className="text-base font-bold text-emerald-500 mt-1">{rp(motors.filter((m) => m.status === "Terjual").reduce((a, m) => a + labaBersih(m), 0))}</div>
-              </div>
-              <div className={"p-3.5 rounded-2xl border " + cardBg}>
-                <div className="text-xs text-slate-400">Modal Stock Aktif ({stockMotors.length})</div>
-                <div className="text-base font-bold text-sky-500 mt-1">{rp(totalNilaiStock)}</div>
-              </div>
-              <div className={"p-3.5 rounded-2xl border " + cardBg}>
-                <div className="text-xs text-slate-400">Piutang Motor + Uang</div>
-                <div className="text-base font-bold text-amber-500 mt-1">{rp(totalPiutangMotor + totalPiutangUangAktif)}</div>
-              </div>
-              <div className={"p-3.5 rounded-2xl border " + cardBg}>
-                <div className="text-xs text-slate-400">Saldo Catatan Modal</div>
-                <div className="text-base font-bold text-purple-500 mt-1">{rp(totalModalAktif)}</div>
-              </div>
+              <div className={"p-3.5 rounded-2xl border " + cardBg}><div className="text-xs text-slate-400">Laba Bersih (Terjual)</div><div className="text-base font-bold text-emerald-500 mt-1">{rp(motors.filter((m) => m.status === "Terjual").reduce((a, m) => a + labaBersih(m), 0))}</div></div>
+              <div className={"p-3.5 rounded-2xl border " + cardBg}><div className="text-xs text-slate-400">Modal Stock Aktif ({stockMotors.length})</div><div className="text-base font-bold text-sky-500 mt-1">{rp(totalNilaiStock)}</div></div>
+              <div className={"p-3.5 rounded-2xl border " + cardBg}><div className="text-xs text-slate-400">Piutang Motor + Uang</div><div className="text-base font-bold text-amber-500 mt-1">{rp(totalPiutangMotor + totalPiutangUangAktif)}</div></div>
+              <div className={"p-3.5 rounded-2xl border " + cardBg}><div className="text-xs text-slate-400">Saldo Catatan Modal</div><div className="text-base font-bold text-purple-500 mt-1">{rp(totalModalAktif)}</div></div>
             </div>
             {perputaranList[0] && (
               <div className={"p-4 rounded-2xl border flex justify-between items-center " + cardBg}>
-                <div>
-                  <div className="text-xs text-slate-400">Perkembangan Modal Terakhir ({perputaranList[0].tanggal})</div>
-                  <div className={"text-lg font-bold " + (perputaranList[0].hasil >= 0 ? "text-emerald-500" : "text-rose-500")}>{rp(perputaranList[0].hasil)}</div>
-                </div>
+                <div><div className="text-xs text-slate-400">Perkembangan Modal Terakhir ({perputaranList[0].tanggal})</div><div className={"text-lg font-bold " + (perputaranList[0].hasil >= 0 ? "text-emerald-500" : "text-rose-500")}>{rp(perputaranList[0].hasil)}</div></div>
                 <button onClick={() => setActiveTab("perputaran")} className={"px-3 py-1.5 rounded-xl text-xs text-amber-500 font-semibold " + inputBg}>Detail</button>
               </div>
             )}
@@ -541,10 +619,7 @@ export default function AdminPage() {
 
         {activeTab === "pengeluaran" && (
           <div className="space-y-4">
-            <div className={"p-4 rounded-2xl border flex justify-between items-center " + cardBg}>
-              <span className="text-sm text-slate-400">Total Catatan Pengeluaran</span>
-              <span className="text-lg font-bold text-rose-500">{rp(totalPengeluaran)}</span>
-            </div>
+            <div className={"p-4 rounded-2xl border flex justify-between items-center " + cardBg}><span className="text-sm text-slate-400">Total Catatan Pengeluaran</span><span className="text-lg font-bold text-rose-500">{rp(totalPengeluaran)}</span></div>
             <form onSubmit={handleAddPengeluaran} className={"p-4 rounded-2xl border space-y-2.5 text-xs " + cardBg}>
               <div className="font-bold text-sm text-amber-500">Catat Pengeluaran Showroom</div>
               <input type="date" value={outTanggal} onChange={(e) => setOutTanggal(e.target.value)} className={"w-full p-2.5 rounded-xl border " + inputBg} required />
@@ -555,36 +630,27 @@ export default function AdminPage() {
               </div>
             </form>
             <div className="space-y-2">
-                          {pengeluaranList.map((o) => (
-              <div key={o.id} className={"p-3.5 rounded-2xl border flex justify-between items-center " + cardBg}>
-                <div>
-                  <div className="font-semibold text-sm">{o.keterangan}</div>
-                  <div className="text-xs text-slate-400">{o.tanggal}</div>
+              {pengeluaranList.map((o) => (
+                <div key={o.id} className={"p-3.5 rounded-2xl border flex justify-between items-center " + cardBg}>
+                  <div><div className="font-semibold text-sm">{o.keterangan}</div><div className="text-xs text-slate-400">{o.tanggal}</div></div>
+                  <div className="flex items-center gap-2">
+                    <div className="font-bold text-sm text-rose-500">{rp(o.nominal)}</div>
+                    <button onClick={() => handleEditPengeluaran(o)} className="px-2 py-1 rounded-lg bg-amber-500/20 text-amber-500 text-xs font-bold">Edit</button>
+                    <button onClick={() => handleDeleteRecord("pengeluaran", o.id)} className="px-2 py-1 rounded-lg bg-rose-500/20 text-rose-500 text-xs font-bold">Hapus</button>
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <div className="font-bold text-sm text-rose-500">{rp(o.nominal)}</div>
-                  <button onClick={() => handleEditPengeluaran(o)} className="px-2 py-1 rounded-lg bg-amber-500/20 text-amber-500 text-xs font-bold">Edit</button>
-                  <button onClick={() => handleDeleteRecord("pengeluaran", o.id)} className="px-2 py-1 rounded-lg bg-rose-500/20 text-rose-500 text-xs font-bold">Hapus</button>
-                </div>
-              </div>
-            ))}
+              ))}
             </div>
           </div>
         )}
 
         {activeTab === "modal" && (
           <div className="space-y-4">
-            <div className={"p-4 rounded-2xl border flex justify-between items-center " + cardBg}>
-              <span className="text-sm text-slate-400">Total Saldo Modal</span>
-              <span className="text-lg font-bold text-amber-500">{rp(totalModalAktif)}</span>
-            </div>
+            <div className={"p-4 rounded-2xl border flex justify-between items-center " + cardBg}><span className="text-sm text-slate-400">Total Saldo Modal</span><span className="text-lg font-bold text-amber-500">{rp(totalModalAktif)}</span></div>
             <form onSubmit={handleAddModalRecord} className={"p-4 rounded-2xl border space-y-2.5 text-xs " + cardBg}>
               <div className="font-bold text-sm text-amber-500">Catat Tambah / Pengurangan Modal</div>
               <div className="grid grid-cols-2 gap-2">
-                <select value={mJenis} onChange={(e) => setMJenis(e.target.value as any)} className={"p-2.5 rounded-xl border font-semibold " + inputBg}>
-                  <option value="Tambah">+ Tambah Modal (Titip)</option>
-                  <option value="Kurang">- Pengurangan / Tarik Modal</option>
-                </select>
+                <select value={mJenis} onChange={(e) => setMJenis(e.target.value as any)} className={"p-2.5 rounded-xl border font-semibold " + inputBg}><option value="Tambah">+ Tambah Modal (Titip)</option><option value="Kurang">- Pengurangan / Tarik Modal</option></select>
                 <input type="date" value={mTanggal} onChange={(e) => setMTanggal(e.target.value)} className={"p-2.5 rounded-xl border " + inputBg} required />
               </div>
               <input placeholder="Nama penyetor / keterangan modal..." value={mKet} onChange={(e) => setMKet(e.target.value)} className={"w-full p-2.5 rounded-xl border " + inputBg} required />
@@ -594,21 +660,16 @@ export default function AdminPage() {
               </div>
             </form>
             <div className="space-y-2">
-                          {modalList.map((item) => (
-              <div key={item.id} className={"p-3.5 rounded-2xl border flex justify-between items-center " + cardBg}>
-                <div>
-                  <div className="font-semibold text-sm">{item.keterangan}</div>
-                  <div className="text-xs text-slate-400">{item.tanggal} • {item.jenis} Modal</div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className={"font-bold text-sm " + (item.jenis === "Tambah" ? "text-emerald-500" : "text-rose-500")}>
-                    {item.jenis === "Tambah" ? "+" : "-"} {rp(item.nominal)}
+              {modalList.map((item) => (
+                <div key={item.id} className={"p-3.5 rounded-2xl border flex justify-between items-center " + cardBg}>
+                  <div><div className="font-semibold text-sm">{item.keterangan}</div><div className="text-xs text-slate-400">{item.tanggal} • {item.jenis} Modal</div></div>
+                  <div className="flex items-center gap-2">
+                    <div className={"font-bold text-sm " + (item.jenis === "Tambah" ? "text-emerald-500" : "text-rose-500")}>{item.jenis === "Tambah" ? "+" : "-"} {rp(item.nominal)}</div>
+                    <button onClick={() => handleEditModal(item)} className="px-2 py-1 rounded-lg bg-amber-500/20 text-amber-500 text-xs font-bold">Edit</button>
+                    <button onClick={() => handleDeleteRecord("catatan_modal", item.id)} className="px-2 py-1 rounded-lg bg-rose-500/20 text-rose-500 text-xs font-bold">Hapus</button>
                   </div>
-                  <button onClick={() => handleEditModal(item)} className="px-2 py-1 rounded-lg bg-amber-500/20 text-amber-500 text-xs font-bold">Edit</button>
-                  <button onClick={() => handleDeleteRecord("catatan_modal", item.id)} className="px-2 py-1 rounded-lg bg-rose-500/20 text-rose-500 text-xs font-bold">Hapus</button>
                 </div>
-              </div>
-            ))}
+              ))}
             </div>
           </div>
         )}
@@ -631,52 +692,30 @@ export default function AdminPage() {
               <button className="w-full py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-sm">Simpan Perkembangan Modal</button>
             </form>
             <div className="space-y-2">
-                          {perputaranList.map((p) => (
-              <div key={p.id} className={"p-3.5 rounded-2xl border flex justify-between items-center " + cardBg}>
-                <div onClick={() => setSelectedPerputaran(p)} className="cursor-pointer">
-                  <div className="font-bold text-sm">Tanggal {p.tanggal}</div>
-                  <div className="text-xs text-slate-400">Stock {rp(p.stock_motor)} • Modal {rp(p.total_modal)}</div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className={"font-bold text-sm " + (p.hasil >= 0 ? "text-emerald-500" : "text-rose-500")}>
-                    {rp(p.hasil)}
+              {perputaranList.map((p) => (
+                <div key={p.id} className={"p-3.5 rounded-2xl border flex justify-between items-center " + cardBg}>
+                  <div onClick={() => setSelectedPerputaran(p)} className="cursor-pointer"><div className="font-bold text-sm">Tanggal {p.tanggal}</div><div className="text-xs text-slate-400">Stock {rp(p.stock_motor)} • Modal {rp(p.total_modal)}</div></div>
+                  <div className="flex items-center gap-2">
+                    <div className={"font-bold text-sm " + (p.hasil >= 0 ? "text-emerald-500" : "text-rose-500")}>{rp(p.hasil)}</div>
+                    <button onClick={() => handleEditPerputaran(p)} className="px-2 py-1 rounded-lg bg-amber-500/20 text-amber-500 text-xs font-bold">Edit</button>
+                    <button onClick={() => handleDeleteRecord("perkembangan_modal", p.id)} className="px-2 py-1 rounded-lg bg-rose-500/20 text-rose-500 text-xs font-bold">Hapus</button>
                   </div>
-                  <button onClick={() => handleEditPerputaran(p)} className="px-2 py-1 rounded-lg bg-amber-500/20 text-amber-500 text-xs font-bold">Edit</button>
-                  <button onClick={() => handleDeleteRecord("perkembangan_modal", p.id)} className="px-2 py-1 rounded-lg bg-rose-500/20 text-rose-500 text-xs font-bold">Hapus</button>
                 </div>
-              </div>
-            ))}
+              ))}
             </div>
           </div>
         )}
+
         {activeTab === "pembiayaan" && (
           <div className="space-y-3">
-            <button onClick={() => { setSelectedBiayaMotor(null); setBiayaSearch(""); setShowBiayaModal(true); }} className="w-full py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-sm flex items-center justify-center gap-1">
-              <Plus className="w-4 h-4" /> Tambah Pembiayaan (Pilih dari Stok)
-            </button>
-            {Object.entries(
-              pembiayaanList.reduce((acc: Record<string, Pembiayaan[]>, p) => {
-                const k = p.no_polisi || "Tanpa Plat";
-                if (!acc[k]) acc[k] = [];
-                acc[k].push(p);
-                return acc;
-              }, {})
-            ).map(([plat, list]) => (
+            <button onClick={() => { setSelectedBiayaMotor(null); setBiayaSearch(""); setShowBiayaModal(true); }} className="w-full py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-sm flex items-center justify-center gap-1"><Plus className="w-4 h-4" /> Tambah Pembiayaan (Pilih dari Stok)</button>
+            {Object.entries(pembiayaanList.reduce((acc: Record<string, Pembiayaan[]>, p) => { const k = p.no_polisi || "Tanpa Plat"; if (!acc[k]) acc[k] = []; acc[k].push(p); return acc; }, {})).map(([plat, list]) => (
               <div key={plat} className={"rounded-2xl border overflow-hidden " + cardBg}>
-                <div className={"px-4 py-2.5 flex justify-between items-center text-xs font-bold " + (darkMode ? "bg-slate-800/80" : "bg-slate-200")}>
-                  <span className="text-amber-500 font-mono">{plat} ({list.length})</span>
-                  <span>{rp(list.reduce((a, b) => a + Number(b.nominal), 0))}</span>
-                </div>
+                <div className={"px-4 py-2.5 flex justify-between items-center text-xs font-bold " + (darkMode ? "bg-slate-800/80" : "bg-slate-200")}><span className="text-amber-500 font-mono">{plat} ({list.length})</span><span>{rp(list.reduce((a, b) => a + Number(b.nominal), 0))}</span></div>
                 {list.map((p) => (
                   <div key={p.id} className={"px-4 py-2.5 border-t flex justify-between items-center text-xs " + (darkMode ? "border-slate-800" : "border-slate-200")}>
-                    <div>
-                      <div className="font-semibold">{p.keterangan}</div>
-                      <div className="text-slate-400">{p.tanggal}</div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-sky-500">{rp(p.nominal)}</span>
-                      <button onClick={() => handleDeletePembiayaan(p)} className="p-1 text-rose-500"><Trash2 className="w-3.5 h-3.5" /></button>
-                    </div>
+                    <div><div className="font-semibold">{p.keterangan}</div><div className="text-slate-400">{p.tanggal}</div></div>
+                    <div className="flex items-center gap-2"><span className="font-bold text-sky-500">{rp(p.nominal)}</span><button onClick={() => handleDeletePembiayaan(p)} className="p-1 text-rose-500"><Trash2 className="w-3.5 h-3.5" /></button></div>
                   </div>
                 ))}
               </div>
@@ -687,10 +726,7 @@ export default function AdminPage() {
         {activeTab === "piutang_uang" && (
           <div className="space-y-4">
             <form onSubmit={handleAddPiutangUang} className={"p-4 rounded-2xl border space-y-2.5 text-xs " + cardBg}>
-              <div className="flex justify-between items-center">
-                <span className="font-bold text-sm text-amber-500">Catat Piutang Uang (Kasbon / Pinjaman)</span>
-                <span className="font-bold text-amber-500">{rp(totalPiutangUangAktif)}</span>
-              </div>
+              <div className="flex justify-between items-center"><span className="font-bold text-sm text-amber-500">Catat Piutang Uang (Kasbon / Pinjaman)</span><span className="font-bold text-amber-500">{rp(totalPiutangUangAktif)}</span></div>
               <div className="grid grid-cols-2 gap-2">
                 <input placeholder="Nama peminjam..." value={puNama} onChange={(e) => setPuNama(e.target.value)} className={"p-2.5 rounded-xl border " + inputBg} required />
                 <input type="date" value={puTanggal} onChange={(e) => setPuTanggal(e.target.value)} className={"p-2.5 rounded-xl border " + inputBg} required />
@@ -701,17 +737,11 @@ export default function AdminPage() {
                 <button className="px-4 py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold">Simpan</button>
               </div>
             </form>
-
-                        {piutangUangList.filter((p) => sisaPiutangUang(p) > 0).map((p) => (
+            {piutangUangList.filter((p) => sisaPiutangUang(p) > 0).map((p) => (
               <div key={p.id} className={"p-3.5 rounded-2xl border flex justify-between items-center " + cardBg}>
-                <div>
-                  <div className="font-bold text-sm">{p.nama} <span className="text-xs font-normal text-slate-400">({p.tanggal})</span></div>
-                  <div className="text-xs text-slate-400">{p.keterangan || "Pinjaman uang"} • Sisa: {rp(sisaPiutangUang(p))}</div>
-                </div>
+                <div><div className="font-bold text-sm">{p.nama} <span className="text-xs font-normal text-slate-400">({p.tanggal})</span></div><div className="text-xs text-slate-400">{p.keterangan || "Pinjaman uang"} • Sisa: {rp(sisaPiutangUang(p))}</div></div>
                 <div className="flex items-center gap-1.5">
-                  <button onClick={() => { setPayModal({ item: p, type: "piutang_uang" }); setPayAmount(sisaPiutangUang(p)); }} className="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-500 text-xs font-bold">
-                    Bayar
-                  </button>
+                  <button onClick={() => { setPayModal({ item: p, type: "piutang_uang" }); setPayAmount(sisaPiutangUang(p)); }} className="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-500 text-xs font-bold">Bayar</button>
                   <button onClick={() => handleEditPiutang(p)} className="px-2 py-1 rounded-lg bg-amber-500/20 text-amber-500 text-xs font-bold">Edit</button>
                   <button onClick={() => handleDeleteRecord("piutang_uang", p.id)} className="px-2 py-1 rounded-lg bg-rose-500/20 text-rose-500 text-xs font-bold">Hapus</button>
                 </div>
@@ -719,6 +749,7 @@ export default function AdminPage() {
             ))}
           </div>
         )}
+
         {["utama", "masuk", "keluar", "stock", "lama", "piutang"].includes(activeTab) && (
           <div className="space-y-3">
             <div className="flex flex-wrap gap-2">
@@ -726,55 +757,32 @@ export default function AdminPage() {
                 <Search className="w-4 h-4 absolute left-3 top-3 text-slate-400" />
                 <input placeholder="Cari motor / plat..." value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} className={"w-full pl-9 pr-3 py-2 rounded-xl border text-xs " + cardBg} />
               </div>
-              <select value={periodFilter} onChange={(e) => setPeriodFilter(e.target.value)} className={"px-3 py-2 rounded-xl border text-xs " + cardBg}>
-                <option value="ALL">Semua Bulan</option>
-                <option value="MONTH">Per Bulan</option>
-              </select>
+              <select value={periodFilter} onChange={(e) => setPeriodFilter(e.target.value)} className={"px-3 py-2 rounded-xl border text-xs " + cardBg}><option value="ALL">Semua Bulan</option><option value="MONTH">Per Bulan</option></select>
               {periodFilter === "MONTH" && (
                 <>
-                  <select value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)} className={"p-2 rounded-xl border text-xs " + cardBg}>
-                    {["01","02","03","04","05","06","07","08","09","10","11","12"].map((m) => <option key={m} value={m}>Bln {m}</option>)}
-                  </select>
-                  <select value={selectedYear} onChange={(e) => setSelectedYear(e.target.value)} className={"p-2 rounded-xl border text-xs " + cardBg}>
-                    {Array.from({ length: 20 }, (_, i) => String(2025 + i)).map((y) => <option key={y} value={y}>{y}</option>)}
-                  </select>
+                  <select value={selectedMonth} onChange={(e) => setSelectedMonth(e.target.value)} className={"p-2 rounded-xl border text-xs " + cardBg}>{["01","02","03","04","05","06","07","08","09","10","11","12"].map((m) => <option key={m} value={m}>Bln {m}</option>)}</select>
+                  <select value={selectedYear} onChange={(e) => setSelectedYear(e.target.value)} className={"p-2 rounded-xl border text-xs " + cardBg}>{Array.from({ length: 20 }, (_, i) => String(2025 + i)).map((y) => <option key={y} value={y}>{y}</option>)}</select>
                 </>
               )}
               {(activeTab === "masuk" || activeTab === "keluar") && (
-                <button onClick={() => { setEditingId(null); setFormData({ ...emptyForm, status: activeTab === "keluar" ? "Terjual" : "Ready" }); setShowModal(true); }} className="px-3 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs flex items-center gap-1">
-                  <Plus className="w-3.5 h-3.5" /> {activeTab === "keluar" ? "Catat Keluar" : "Motor Masuk"}
-                </button>
+                <button onClick={() => { setEditingId(null); setFormData({ ...emptyForm, status: activeTab === "keluar" ? "Terjual" : "Ready" }); setShowModal(true); }} className="px-3 py-2 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs flex items-center gap-1"><Plus className="w-3.5 h-3.5" /> {activeTab === "keluar" ? "Catat Keluar" : "Motor Masuk"}</button>
               )}
             </div>
-
             {activeTab === "stock" && (
-              <div className={"p-3.5 rounded-2xl border flex justify-between items-center text-sm font-bold " + cardBg}>
-                <span>TOTAL STOCK ({filteredMotors.length} Unit)</span>
-                <span className="text-sky-500">{rp(filteredMotors.reduce((a, m) => a + hargaJadi(m), 0))}</span>
-              </div>
+              <div className={"p-3.5 rounded-2xl border flex justify-between items-center text-sm font-bold " + cardBg}><span>TOTAL STOCK ({filteredMotors.length} Unit)</span><span className="text-sky-500">{rp(filteredMotors.reduce((a, m) => a + hargaJadi(m), 0))}</span></div>
             )}
-
             {groupedByMonth.map(([ym, list]) => {
               const groupTotal = list.reduce((a, m) => a + (activeTab === "keluar" ? labaBersih(m) : activeTab === "masuk" ? Number(m.harga_beli) : activeTab === "piutang" ? (sisaPiutang(m) + sisaUtang(m)) : hargaJadi(m)), 0);
               return (
                 <div key={ym} className="space-y-2">
-                  <div className="flex justify-between items-center px-1 text-xs font-bold text-slate-400">
-                    <span>{ym} ({list.length})</span>
-                    <span className="text-amber-500">{rp(groupTotal)}</span>
-                  </div>
+                  <div className="flex justify-between items-center px-1 text-xs font-bold text-slate-400"><span>{ym} ({list.length})</span><span className="text-amber-500">{rp(groupTotal)}</span></div>
                   {list.map((m) => {
                     const cardVal = activeTab === "keluar" ? labaBersih(m) : activeTab === "masuk" ? m.harga_beli : activeTab === "piutang" ? (sisaPiutang(m) || sisaUtang(m)) : hargaJadi(m);
                     return (
                       <div key={m.id} onClick={() => { if (activeTab !== "piutang") setDetailMotor(m); }} className={"p-3.5 rounded-2xl border space-y-2 " + (activeTab !== "piutang" ? "cursor-pointer hover:border-amber-500/50 " : "") + cardBg}>
                         <div className="flex justify-between items-start gap-2">
-                          <div>
-                            <div className="font-bold text-sm">{m.nama_motor} <span className="text-xs font-normal text-slate-400">({m.warna} • {m.tahun})</span></div>
-                            <div className="text-xs font-mono text-amber-500">{m.no_polisi}</div>
-                          </div>
-                          <div className="text-right">
-                            <div className={"font-bold text-sm " + (activeTab === "keluar" && cardVal < 0 ? "text-rose-500" : "text-emerald-500")}>{rp(cardVal)}</div>
-                            <div className="text-[11px] text-slate-400">{m.status} • {calcLama(m.tanggal_masuk, m.status === "Terjual" ? m.tanggal_keluar : undefined)} hr</div>
-                          </div>
+                          <div><div className="font-bold text-sm">{m.nama_motor} <span className="text-xs font-normal text-slate-400">({m.warna} • {m.tahun})</span></div><div className="text-xs font-mono text-amber-500">{m.no_polisi}</div></div>
+                          <div className="text-right"><div className={"font-bold text-sm " + (activeTab === "keluar" && cardVal < 0 ? "text-rose-500" : "text-emerald-500")}>{rp(cardVal)}</div><div className="text-[11px] text-slate-400">{m.status} • {calcLama(m.tanggal_masuk, m.status === "Terjual" ? m.tanggal_keluar : undefined)} hr</div></div>
                         </div>
                         <div className={"grid grid-cols-1 sm:grid-cols-3 gap-1.5 pt-2 border-t text-[11px] " + (darkMode ? "border-slate-800 text-slate-300" : "border-slate-200 text-slate-600")}>
                           <div><span className="text-slate-400">Masuk ({m.tanggal_masuk || "-"}):</span> <b>{m.beli_dari || "-"}</b> ({rp(m.harga_beli)})</div>
@@ -787,16 +795,7 @@ export default function AdminPage() {
                               {sisaPiutang(m) > 0 && <span className="text-amber-500 font-semibold">Sisa Piutang: {rp(sisaPiutang(m))}</span>}
                               {sisaUtang(m) > 0 && <span className="text-rose-500 font-semibold">Sisa Utang Beli: {rp(sisaUtang(m))}</span>}
                             </div>
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setPayModal({ item: m, type: sisaPiutang(m) > 0 ? "piutang" : "utang" });
-                                setPayAmount(0);
-                              }}
-                              className="px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 font-bold text-[11px]"
-                            >
-                              Bayar / Cicil
-                            </button>
+                            <button onClick={(e) => { e.stopPropagation(); setPayModal({ item: m, type: sisaPiutang(m) > 0 ? "piutang" : "utang" }); setPayAmount(0); }} className="px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 font-bold text-[11px]">Bayar / Cicil</button>
                           </div>
                         )}
                       </div>
@@ -821,10 +820,7 @@ export default function AdminPage() {
               { title: "STOCK MOTOR AKTIF", list: stockMotors, valFn: hargaJadi },
             ].map((sec, i) => (
               <div key={i} className={"rounded-2xl border overflow-x-auto text-xs " + cardBg}>
-                <div className="p-3 font-bold text-amber-500 flex justify-between">
-                  <span>{sec.title} ({sec.list.length})</span>
-                  <span>TOTAL: {rp(sec.list.reduce((a, m) => a + sec.valFn(m), 0))}</span>
-                </div>
+                <div className="p-3 font-bold text-amber-500 flex justify-between"><span>{sec.title} ({sec.list.length})</span><span>TOTAL: {rp(sec.list.reduce((a, m) => a + sec.valFn(m), 0))}</span></div>
                 <table className="w-full text-left whitespace-nowrap">
                   <thead className={darkMode ? "bg-slate-800 text-slate-300" : "bg-slate-200 text-slate-700"}><tr><th className="p-2">Motor</th><th className="p-2">Plat</th><th className="p-2">Tanggal</th><th className="p-2">Nominal</th></tr></thead>
                   <tbody>{sec.list.map((m) => <tr key={m.id} className={"border-t " + (darkMode ? "border-slate-800" : "border-slate-200")}><td className="p-2">{m.nama_motor}</td><td className="p-2 font-mono">{m.no_polisi}</td><td className="p-2">{m.tanggal_masuk}</td><td className="p-2">{rp(sec.valFn(m))}</td></tr>)}</tbody>
@@ -834,13 +830,55 @@ export default function AdminPage() {
           </div>
         )}
       </main>
+
+      {showDeleteAllModal && (
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+          <form onSubmit={handleDeleteAllData} className={"border border-rose-600/60 rounded-2xl p-4 w-full max-w-sm space-y-3 text-xs " + cardBg}>
+            <div className="flex justify-between items-center border-b border-slate-700/40 pb-2"><div className="font-bold text-base text-rose-500">Hapus Semua Data</div><button type="button" onClick={() => setShowDeleteAllModal(false)}><X className="w-5 h-5" /></button></div>
+            <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-400 space-y-1">
+              <div className="font-bold">PERINGATAN KERAS!</div>
+              <div>Seluruh data pada 6 tabel Supabase (Motor, Pembiayaan, Catatan Modal, Perkembangan Modal, Piutang Uang, Pengeluaran) akan dikosongkan permanen.</div>
+              <div>Pastikan Anda sudah menekan tombol <b>Backup</b> terlebih dahulu!</div>
+            </div>
+            <div>Ketik <b>HAPUS</b> untuk konfirmasi:<input type="text" value={deleteConfirmText} onChange={(e) => setDeleteConfirmText(e.target.value)} placeholder="Ketik HAPUS..." className={"w-full p-2.5 rounded-xl border mt-1 font-bold tracking-wider " + inputBg} required /></div>
+            <div className="flex justify-end gap-2 pt-1">
+              <button type="button" onClick={() => setShowDeleteAllModal(false)} className={"px-4 py-2 rounded-xl " + inputBg}>Batal</button>
+              <button type="submit" disabled={deleteAllLoading || deleteConfirmText.trim().toUpperCase() !== "HAPUS"} className="px-4 py-2 rounded-xl bg-rose-600 text-white font-bold disabled:opacity-50">{deleteAllLoading ? "Menghapus..." : "Hapus Semua"}</button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {showRestoreModal && restoreData && (
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+          <form onSubmit={handleRestoreNow} className={"border rounded-2xl p-4 w-full max-w-md max-h-[90vh] overflow-y-auto space-y-3 text-xs " + cardBg}>
+            <div className="flex justify-between items-center border-b border-slate-700/40 pb-2"><div className="font-bold text-base text-indigo-400">Pulihkan Riwayat Versi</div><button type="button" onClick={() => setShowRestoreModal(false)}><X className="w-5 h-5" /></button></div>
+            <div className="text-emerald-500 font-semibold break-all">File Backup: {restoreFileName}</div>
+            <div>
+              <label className="font-bold text-amber-500 block mb-1">Pulihkan Kondisi Data Sampai Tanggal &amp; Jam</label>
+              <input type="datetime-local" value={restoreCutoff} onChange={(e) => setRestoreCutoff(e.target.value)} className={"w-full p-2.5 rounded-xl border " + inputBg} required />
+            </div>
+            <div className="p-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/30 text-indigo-300">
+              Data di semua tabel akan dikembalikan sesuai kondisi dari awal hingga batas tanggal dan jam yang dipilih di atas. Data yang dibuat setelah jam tersebut tidak akan dipulihkan.
+            </div>
+            <div className={"p-3 rounded-xl border space-y-1 " + (darkMode ? "bg-slate-800/60 border-slate-700" : "bg-slate-100 border-slate-300")}>
+              <div className="font-bold text-amber-500">Preview Data yang Akan Dipulihkan ({totalRestorePreview} baris):</div>
+              {RESTORE_ORDER.map((tbl) => (
+                <div key={tbl} className="flex justify-between"><span>{TABLE_LABELS[tbl]}</span><b>{restorePreviewCounts[tbl] || 0} / {restoreData[tbl]?.length || 0} baris</b></div>
+              ))}
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setShowRestoreModal(false)} className={"px-4 py-2 rounded-xl " + inputBg}>Batal</button>
+              <button type="submit" disabled={restoreLoading} className="px-4 py-2 rounded-xl bg-indigo-600 text-white font-bold disabled:opacity-50">{restoreLoading ? "Memulihkan..." : "Pulihkan Sekarang"}</button>
+            </div>
+          </form>
+        </div>
+      )}
+
       {detailMotor && (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3">
           <div className={"border rounded-2xl p-4 w-full max-w-lg max-h-[90vh] overflow-y-auto space-y-3 text-xs " + cardBg}>
-            <div className="flex justify-between items-center border-b border-slate-700/40 pb-2">
-              <div className="font-bold text-base text-amber-500">{detailMotor.nama_motor} ({detailMotor.no_polisi})</div>
-              <button onClick={() => setDetailMotor(null)}><X className="w-5 h-5" /></button>
-            </div>
+            <div className="flex justify-between items-center border-b border-slate-700/40 pb-2"><div className="font-bold text-base text-amber-500">{detailMotor.nama_motor} ({detailMotor.no_polisi})</div><button onClick={() => setDetailMotor(null)}><X className="w-5 h-5" /></button></div>
             <div className="grid grid-cols-2 gap-2">
               <div><span className="text-slate-400">Status:</span> <b>{detailMotor.status}</b></div>
               <div><span className="text-slate-400">Warna/Thn:</span> {detailMotor.warna} / {detailMotor.tahun}</div>
@@ -855,7 +893,7 @@ export default function AdminPage() {
               <div><span className="text-slate-400">Sisa Utang Beli:</span> <b className="text-rose-500">{rp(sisaUtang(detailMotor))}</b></div>
               <div><span className="text-slate-400">Tgl Keluar:</span> {detailMotor.tanggal_keluar || "-"}</div>
               <div><span className="text-slate-400">Jual Ke:</span> {detailMotor.jual_ke || "-"}</div>
-              <div className="col-span-2"><span className="text-slate-400">Alamat & HP Pembeli:</span> {detailMotor.alamat_pembeli || "-"} ({detailMotor.no_hp_pembeli || "-"})</div>
+              <div className="col-span-2"><span className="text-slate-400">Alamat &amp; HP Pembeli:</span> {detailMotor.alamat_pembeli || "-"} ({detailMotor.no_hp_pembeli || "-"})</div>
               <div><span className="text-slate-400">Harga Jual:</span> {rp(detailMotor.harga_jual)}</div>
               <div><span className="text-slate-400">Jumlah Bayar:</span> {rp(detailMotor.jumlah_bayar)}</div>
               <div><span className="text-slate-400">Sisa Piutang:</span> <b className="text-amber-500">{rp(sisaPiutang(detailMotor))}</b></div>
@@ -893,9 +931,7 @@ export default function AdminPage() {
             <input placeholder="Cari motor atau plat..." value={biayaSearch} onChange={(e) => setBiayaSearch(e.target.value)} className={"w-full p-2.5 rounded-xl border " + inputBg} />
             <div className="max-h-36 overflow-y-auto border border-slate-700/40 rounded-xl p-1 space-y-1">
               {motors.filter((m) => !biayaSearch || m.nama_motor.toLowerCase().includes(biayaSearch.toLowerCase()) || m.no_polisi.toLowerCase().includes(biayaSearch.toLowerCase())).slice(0, 15).map((m) => (
-                <div key={m.id} onClick={() => setSelectedBiayaMotor(m)} className={"p-2 rounded-lg cursor-pointer flex justify-between " + (selectedBiayaMotor?.id === m.id ? "bg-amber-500 text-slate-950 font-bold" : "hover:bg-slate-500/20")}>
-                  <span>{m.nama_motor} ({m.no_polisi})</span><span>{m.status}</span>
-                </div>
+                <div key={m.id} onClick={() => setSelectedBiayaMotor(m)} className={"p-2 rounded-lg cursor-pointer flex justify-between " + (selectedBiayaMotor?.id === m.id ? "bg-amber-500 text-slate-950 font-bold" : "hover:bg-slate-500/20")}><span>{m.nama_motor} ({m.no_polisi})</span><span>{m.status}</span></div>
               ))}
             </div>
             <input type="date" value={biayaTanggal} onChange={(e) => setBiayaTanggal(e.target.value)} className={"w-full p-2.5 rounded-xl border " + inputBg} required />
@@ -912,10 +948,7 @@ export default function AdminPage() {
       {selectedPerputaran && (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
           <div className={"border rounded-2xl p-4 w-full max-w-sm space-y-2 text-xs " + cardBg}>
-            <div className="flex justify-between items-center border-b border-slate-700/40 pb-2">
-              <div className="font-bold text-sm text-amber-500">Perkembangan Modal ({selectedPerputaran.tanggal})</div>
-              <button onClick={() => setSelectedPerputaran(null)}><X className="w-4 h-4" /></button>
-            </div>
+            <div className="flex justify-between items-center border-b border-slate-700/40 pb-2"><div className="font-bold text-sm text-amber-500">Perkembangan Modal ({selectedPerputaran.tanggal})</div><button onClick={() => setSelectedPerputaran(null)}><X className="w-4 h-4" /></button></div>
             <div className="flex justify-between"><span>Stock Motor</span><b>{rp(selectedPerputaran.stock_motor)}</b></div>
             <div className="flex justify-between"><span>Piutang Motor</span><b>{rp(selectedPerputaran.piutang_motor)}</b></div>
             <div className="flex justify-between"><span>Piutang Uang</span><b>{rp(selectedPerputaran.piutang_uang)}</b></div>
@@ -927,39 +960,21 @@ export default function AdminPage() {
           </div>
         </div>
       )}
+
       {showModal && (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-3">
           <form onSubmit={handleSaveMotor} className={"border rounded-2xl p-4 w-full max-w-lg max-h-[90vh] overflow-y-auto space-y-3 text-xs " + cardBg}>
-            <div className="font-bold text-base text-amber-500">
-              {editingId ? "Edit Data Lengkap Unit" : activeTab === "keluar" ? "Catat Motor Keluar (Dari Stock)" : "Tambah Motor Masuk"}
-            </div>
-
+            <div className="font-bold text-base text-amber-500">{editingId ? "Edit Data Lengkap Unit" : activeTab === "keluar" ? "Catat Motor Keluar (Dari Stock)" : "Tambah Motor Masuk"}</div>
             {!editingId && activeTab === "keluar" && (
               <div className="space-y-1.5">
                 <div className="text-slate-400">Pilih Unit dari Stock Aktif:</div>
                 <div className="max-h-36 overflow-y-auto border border-slate-700/40 rounded-xl p-1 space-y-1">
                   {stockMotors.map((m) => (
-                    <div
-                      key={m.id}
-                      onClick={() => {
-                        setEditingId(m.id);
-                        setFormData({
-                          ...emptyForm,
-                          ...m,
-                          status: "Terjual",
-                          tanggal_keluar: new Date().toISOString().split("T")[0],
-                        });
-                      }}
-                      className="p-2 rounded-lg cursor-pointer hover:bg-amber-500 hover:text-slate-950 flex justify-between"
-                    >
-                      <span><b>{m.nama_motor}</b> ({m.no_polisi})</span>
-                      <span>Modal: {rp(hargaJadi(m))}</span>
-                    </div>
+                    <div key={m.id} onClick={() => { setEditingId(m.id); setFormData({ ...emptyForm, ...m, status: "Terjual", tanggal_keluar: new Date().toISOString().split("T")[0] }); }} className="p-2 rounded-lg cursor-pointer hover:bg-amber-500 hover:text-slate-950 flex justify-between"><span><b>{m.nama_motor}</b> ({m.no_polisi})</span><span>Modal: {rp(hargaJadi(m))}</span></div>
                   ))}
                 </div>
               </div>
             )}
-
             {(editingId || activeTab !== "keluar") && (
               <div className="grid grid-cols-2 gap-2">
                 {(editingId || activeTab === "masuk") && (
@@ -977,7 +992,6 @@ export default function AdminPage() {
                     <div>Nominal Bayar Beli<input type="text" inputMode="numeric" placeholder="Nominal..." value={fmtNum(formData.nominal_pembelian)} onChange={(e) => setFormData({ ...formData, nominal_pembelian: parseNum(e.target.value) })} className={"w-full p-2 rounded border mt-1 " + inputBg} /></div>
                   </>
                 )}
-
                 {(formData.status === "Terjual" || activeTab === "keluar") && (
                   <>
                     <div>Tgl Keluar<input type="date" value={formData.tanggal_keluar} onChange={(e) => setFormData({ ...formData, tanggal_keluar: e.target.value })} className={"w-full p-2 rounded border mt-1 " + inputBg} required /></div>
@@ -990,12 +1004,9 @@ export default function AdminPage() {
                 )}
               </div>
             )}
-
             <div className="flex justify-end gap-2 pt-2">
               <button type="button" onClick={() => { setShowModal(false); setEditingId(null); }} className={"px-4 py-2 rounded " + inputBg}>Batal</button>
-              {(editingId || activeTab !== "keluar") && (
-                <button type="submit" className="px-4 py-2 rounded bg-amber-500 text-slate-950 font-bold">Simpan Data</button>
-              )}
+              {(editingId || activeTab !== "keluar") && <button type="submit" className="px-4 py-2 rounded bg-amber-500 text-slate-950 font-bold">Simpan Data</button>}
             </div>
           </form>
         </div>
