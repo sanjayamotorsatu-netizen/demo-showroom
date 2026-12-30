@@ -93,7 +93,8 @@ export default function AdminPage() {
   const [periodFilter, setPeriodFilter] = useState<string>("ALL");
   const [selectedMonth, setSelectedMonth] = useState<string>(pad2(new Date().getMonth() + 1));
   const [selectedYear, setSelectedYear] = useState<string>(String(new Date().getFullYear()));
-  const [biayaSort, setBiayaSort] = useState<"desc" | "asc">("desc");
+  const [biayaView, setBiayaView] = useState<"group" | "desc" | "asc">("group");
+  const [biayaFilter, setBiayaFilter] = useState("");
 
   const [detailMotor, setDetailMotor] = useState<Motor | null>(null);
   const [showModal, setShowModal] = useState(false);
@@ -273,6 +274,10 @@ export default function AdminPage() {
   const sisaPiutang = (m: Motor) => (m.status === "Terjual" ? Math.max(0, (Number(m.harga_jual) || 0) - (Number(m.jumlah_bayar) || 0)) : 0);
   const sisaPiutangUang = (p: PiutangUang) => Math.max(0, (Number(p.nominal) || 0) - (Number(p.dibayar) || 0));
 
+  const getMotorForBiaya = (p: Pembiayaan) =>
+    motors.find((m) => m.id === p.motor_id) ||
+    motors.find((m) => m.no_polisi?.toUpperCase().trim() === (p.no_polisi || "").toUpperCase().trim());
+
   const stockMotors = useMemo(() => motors.filter((m) => m.status === "Ready" || m.status === "Titipan"), [motors]);
   const totalModalAktif = useMemo(() => modalList.reduce((acc, item) => acc + (item.jenis === "Tambah" ? Number(item.nominal) : -Number(item.nominal)), 0), [modalList]);
   const totalNilaiStock = useMemo(() => stockMotors.reduce((a, m) => a + hargaJadi(m), 0), [stockMotors]);
@@ -280,16 +285,41 @@ export default function AdminPage() {
   const totalPiutangUangAktif = useMemo(() => piutangUangList.reduce((a, p) => a + sisaPiutangUang(p), 0), [piutangUangList]);
   const totalUtangBeli = useMemo(() => motors.reduce((a, m) => a + sisaUtang(m), 0), [motors]);
   const totalPengeluaran = useMemo(() => pengeluaranList.reduce((a, o) => a + (Number(o.nominal) || 0), 0), [pengeluaranList]);
-  const totalPembiayaan = useMemo(() => pembiayaanList.reduce((a, p) => a + (Number(p.nominal) || 0), 0), [pembiayaanList]);
+
+  const filteredPembiayaan = useMemo(() => {
+    const q = biayaFilter.trim().toLowerCase();
+    return pembiayaanList.filter((p) => {
+      if (!q) return true;
+      const motorInfo = getMotorForBiaya(p);
+      return (
+        (p.no_polisi || "").toLowerCase().includes(q) ||
+        (p.keterangan || "").toLowerCase().includes(q) ||
+        (p.tanggal || "").toLowerCase().includes(q) ||
+        (motorInfo?.nama_motor || "").toLowerCase().includes(q)
+      );
+    });
+  }, [pembiayaanList, biayaFilter, motors]);
+
+  const totalPembiayaan = useMemo(() => filteredPembiayaan.reduce((a, p) => a + (Number(p.nominal) || 0), 0), [filteredPembiayaan]);
 
   const sortedPembiayaan = useMemo(() => {
-    const dir = biayaSort === "desc" ? -1 : 1;
-    return [...pembiayaanList].sort((a, b) => {
+    const dir = biayaView === "asc" ? 1 : -1;
+    return [...filteredPembiayaan].sort((a, b) => {
       const tglCmp = (a.tanggal || "").localeCompare(b.tanggal || "");
       if (tglCmp !== 0) return tglCmp * dir;
       return (a.created_at || "").localeCompare(b.created_at || "") * dir;
     });
-  }, [pembiayaanList, biayaSort]);
+  }, [filteredPembiayaan, biayaView]);
+
+  const groupedPembiayaan = useMemo(() => {
+    const groups: Record<string, Pembiayaan[]> = {};
+    filteredPembiayaan.forEach((p) => {
+      const k = p.no_polisi || "Tanpa Plat";
+      if (!groups[k]) groups[k] = [];
+      groups[k].push(p);
+    });
+    return Object.entries(groups);
+  }, [filteredPembiayaan]);
 
   const handleSavePerputaran = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -575,24 +605,26 @@ export default function AdminPage() {
 
   return (
     <div className={darkMode ? "min-h-screen bg-slate-950 text-slate-100 pb-20" : "min-h-screen bg-slate-100 text-slate-900 pb-20"}>
-      <header className={"sticky top-0 z-20 px-3 sm:px-4 py-3 border-b flex items-center justify-between gap-2 " + (darkMode ? "border-slate-800 bg-slate-900 text-white" : "border-slate-300 bg-white text-slate-900")}>
-        <div className="font-bold text-amber-500 text-xs sm:text-sm truncate">SANJAYA MOTOR SPORT</div>
-        <div className="flex items-center gap-1.5 shrink-0">
-          <input ref={fileInputRef} type="file" accept="*/*" onChange={handleImportCSV} className="hidden" />
-          <input ref={restoreFileInputRef} type="file" accept="*/*" onChange={handleSelectRestoreFile} className="hidden" />
-          <button onClick={() => fileInputRef.current?.click()} title="Import CSV" className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold flex items-center gap-1"><Upload className="w-3.5 h-3.5" /><span className="hidden sm:inline">CSV</span></button>
-          <button onClick={handleBackupJSON} title="Download Backup JSON" className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg bg-amber-500 text-slate-950 text-xs font-bold flex items-center gap-1"><Download className="w-3.5 h-3.5" /><span className="hidden sm:inline">Backup</span></button>
-          <button onClick={() => restoreFileInputRef.current?.click()} title="Pulihkan Data" className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold flex items-center gap-1"><RotateCcw className="w-3.5 h-3.5" /><span className="hidden sm:inline">Pulihkan</span></button>
-          <button onClick={() => { setDeleteConfirmText(""); setShowDeleteAllModal(true); }} title="Hapus Semua Data" className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg bg-rose-600 text-white text-xs font-semibold flex items-center gap-1"><Trash2 className="w-3.5 h-3.5" /><span className="hidden sm:inline">Hapus Semua</span></button>
-          <button onClick={() => setDarkMode(!darkMode)} title={darkMode ? "Mode Terang" : "Mode Gelap"} className={"p-1.5 rounded-lg " + (darkMode ? "bg-slate-800" : "bg-slate-200")}>{darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-700" />}</button>
-          <button onClick={() => supabase.auth.signOut()} title="Keluar" className="p-1.5 rounded-lg bg-rose-700 text-white"><LogOut className="w-4 h-4" /></button>
-        </div>
-      </header>
+      <div className={"sticky top-0 z-40 shadow-sm " + (darkMode ? "bg-slate-900" : "bg-white")}>
+        <header className={"px-3 sm:px-4 py-3 border-b flex items-center justify-between gap-2 " + (darkMode ? "border-slate-800 bg-slate-900 text-white" : "border-slate-300 bg-white text-slate-900")}>
+          <div className="font-bold text-amber-500 text-xs sm:text-sm truncate">SANJAYA MOTOR SPORT</div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <input ref={fileInputRef} type="file" accept="*/*" onChange={handleImportCSV} className="hidden" />
+            <input ref={restoreFileInputRef} type="file" accept="*/*" onChange={handleSelectRestoreFile} className="hidden" />
+            <button onClick={() => fileInputRef.current?.click()} title="Import CSV" className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold flex items-center gap-1"><Upload className="w-3.5 h-3.5" /><span className="hidden sm:inline">CSV</span></button>
+            <button onClick={handleBackupJSON} title="Download Backup JSON" className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg bg-amber-500 text-slate-950 text-xs font-bold flex items-center gap-1"><Download className="w-3.5 h-3.5" /><span className="hidden sm:inline">Backup</span></button>
+            <button onClick={() => restoreFileInputRef.current?.click()} title="Pulihkan Data" className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold flex items-center gap-1"><RotateCcw className="w-3.5 h-3.5" /><span className="hidden sm:inline">Pulihkan</span></button>
+            <button onClick={() => { setDeleteConfirmText(""); setShowDeleteAllModal(true); }} title="Hapus Semua Data" className="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg bg-rose-600 text-white text-xs font-semibold flex items-center gap-1"><Trash2 className="w-3.5 h-3.5" /><span className="hidden sm:inline">Hapus Semua</span></button>
+            <button onClick={() => setDarkMode(!darkMode)} title={darkMode ? "Mode Terang" : "Mode Gelap"} className={"p-1.5 rounded-lg " + (darkMode ? "bg-slate-800" : "bg-slate-200")}>{darkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-slate-700" />}</button>
+            <button onClick={() => supabase.auth.signOut()} title="Keluar" className="p-1.5 rounded-lg bg-rose-700 text-white"><LogOut className="w-4 h-4" /></button>
+          </div>
+        </header>
 
-      <div className={"flex overflow-x-auto gap-2 px-4 py-3 border-b " + (darkMode ? "bg-slate-900/70 border-slate-800" : "bg-white border-slate-300")}>
-        {tabs.map((t) => (
-          <button key={t.id} onClick={() => setActiveTab(t.id)} className={"px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap " + (activeTab === t.id ? "bg-amber-500 text-slate-950" : darkMode ? "bg-slate-800 text-slate-300" : "bg-slate-200 text-slate-700")}>{t.label}</button>
-        ))}
+        <nav className={"flex overflow-x-auto gap-2 px-4 py-3 border-b " + (darkMode ? "bg-slate-900 border-slate-800" : "bg-white border-slate-300")}>
+          {tabs.map((t) => (
+            <button key={t.id} onClick={() => setActiveTab(t.id)} className={"px-3 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap " + (activeTab === t.id ? "bg-amber-500 text-slate-950" : darkMode ? "bg-slate-800 text-slate-300" : "bg-slate-200 text-slate-700")}>{t.label}</button>
+          ))}
+        </nav>
       </div>
 
       <main className="p-4 max-w-4xl mx-auto space-y-4">
@@ -705,37 +737,79 @@ export default function AdminPage() {
         {activeTab === "pembiayaan" && (
           <div className="space-y-3">
             <button onClick={() => { setSelectedBiayaMotor(null); setBiayaSearch(""); setShowBiayaModal(true); }} className="w-full py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-sm flex items-center justify-center gap-1"><Plus className="w-4 h-4" /> Tambah Pembiayaan (Pilih dari Stok)</button>
-            <div className={"p-3 rounded-2xl border flex flex-wrap items-center justify-between gap-2 text-xs " + cardBg}>
-              <div><span className="text-slate-400">Total ({sortedPembiayaan.length}):</span> <b className="text-sky-500">{rp(totalPembiayaan)}</b></div>
-              <div className="flex items-center gap-2">
-                <span className="text-slate-400 font-semibold">Urutkan:</span>
-                <select value={biayaSort} onChange={(e) => setBiayaSort(e.target.value as "desc" | "asc")} className={"px-2.5 py-1.5 rounded-lg border font-semibold " + inputBg}>
-                  <option value="desc">Terbaru ke Terlama</option>
-                  <option value="asc">Terlama ke Terbaru</option>
-                </select>
+
+            <div className="flex flex-wrap gap-2">
+              <div className="relative flex-1 min-w-[180px]">
+                <Search className="w-4 h-4 absolute left-3 top-2.5 text-slate-400" />
+                <input
+                  placeholder="Cari plat, motor, atau keterangan biaya..."
+                  value={biayaFilter}
+                  onChange={(e) => setBiayaFilter(e.target.value)}
+                  className={"w-full pl-9 pr-3 py-2 rounded-xl border text-xs " + cardBg}
+                />
               </div>
+              <select
+                value={biayaView}
+                onChange={(e) => setBiayaView(e.target.value as "group" | "desc" | "asc")}
+                className={"px-3 py-2 rounded-xl border text-xs font-semibold " + cardBg}
+              >
+                <option value="group">Kelompok per Motor</option>
+                <option value="desc">Urutkan Waktu (Terbaru)</option>
+                <option value="asc">Urutkan Waktu (Terlama)</option>
+              </select>
             </div>
-            <div className="space-y-2">
-              {sortedPembiayaan.map((p) => {
-                const motorInfo = motors.find((m) => m.id === p.motor_id) || motors.find((m) => m.no_polisi?.toUpperCase().trim() === (p.no_polisi || "").toUpperCase().trim());
-                return (
-                  <div key={p.id} className={"p-3.5 rounded-2xl border flex justify-between items-center gap-2 text-xs " + cardBg}>
-                    <div className="min-w-0">
-                      <div className="font-bold text-amber-500 font-mono">{p.no_polisi || "Tanpa Plat"}{motorInfo ? <span className="font-sans font-semibold text-slate-400"> • {motorInfo.nama_motor}</span> : null}</div>
-                      <div className="font-semibold text-sm truncate">{p.keterangan}</div>
-                      <div className="text-slate-400">{p.tanggal || "-"}</div>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      <span className="font-bold text-sm text-sky-500">{rp(p.nominal)}</span>
-                      <button onClick={() => handleDeletePembiayaan(p)} title="Hapus pembiayaan" className="p-1.5 rounded-lg bg-rose-500/15 text-rose-500"><Trash2 className="w-3.5 h-3.5" /></button>
-                    </div>
-                  </div>
-                );
-              })}
-              {sortedPembiayaan.length === 0 && (
-                <div className={"p-6 rounded-2xl border text-center text-xs text-slate-400 " + cardBg}>Belum ada catatan pembiayaan.</div>
-              )}
+
+            <div className={"px-3.5 py-2.5 rounded-2xl border flex justify-between items-center text-xs " + cardBg}>
+              <span className="text-slate-400 font-semibold">Total ({filteredPembiayaan.length} item{biayaView === "group" ? ` • ${groupedPembiayaan.length} motor` : ""})</span>
+              <span className="font-bold text-sky-500">{rp(totalPembiayaan)}</span>
             </div>
+
+            {biayaView === "group" ? (
+              <div className="space-y-3">
+                {groupedPembiayaan.map(([plat, list]) => {
+                  const motorInfo = getMotorForBiaya(list[0]);
+                  return (
+                    <div key={plat} className={"rounded-2xl border overflow-hidden " + cardBg}>
+                      <div className={"px-4 py-2.5 flex justify-between items-center gap-2 text-xs font-bold " + (darkMode ? "bg-slate-800/80" : "bg-slate-200")}>
+                        <span className="text-amber-500 font-mono truncate">{plat}{motorInfo ? <span className="font-sans font-semibold opacity-80"> • {motorInfo.nama_motor}</span> : null} ({list.length})</span>
+                        <span className="shrink-0">{rp(list.reduce((a, b) => a + Number(b.nominal), 0))}</span>
+                      </div>
+                      {list.map((p) => (
+                        <div key={p.id} className={"px-4 py-2.5 border-t flex justify-between items-center text-xs " + (darkMode ? "border-slate-800" : "border-slate-200")}>
+                          <div className="min-w-0 pr-2"><div className="font-semibold">{p.keterangan}</div><div className="text-slate-400">{p.tanggal}</div></div>
+                          <div className="flex items-center gap-2 shrink-0"><span className="font-bold text-sky-500">{rp(p.nominal)}</span><button onClick={() => handleDeletePembiayaan(p)} title="Hapus pembiayaan" className="p-1 text-rose-500"><Trash2 className="w-3.5 h-3.5" /></button></div>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })}
+                {groupedPembiayaan.length === 0 && (
+                  <div className={"p-6 rounded-2xl border text-center text-xs text-slate-400 " + cardBg}>Tidak ada data pembiayaan yang cocok.</div>
+                )}
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {sortedPembiayaan.map((p) => {
+                  const motorInfo = getMotorForBiaya(p);
+                  return (
+                    <div key={p.id} className={"p-3.5 rounded-2xl border flex justify-between items-center gap-2 text-xs " + cardBg}>
+                      <div className="min-w-0">
+                        <div className="font-bold text-amber-500 font-mono">{p.no_polisi || "Tanpa Plat"}{motorInfo ? <span className="font-sans font-semibold text-slate-400"> • {motorInfo.nama_motor}</span> : null}</div>
+                        <div className="font-semibold text-sm truncate">{p.keterangan}</div>
+                        <div className="text-slate-400">{p.tanggal || "-"}</div>
+                      </div>
+                      <div className="flex items-center gap-2 shrink-0">
+                        <span className="font-bold text-sm text-sky-500">{rp(p.nominal)}</span>
+                        <button onClick={() => handleDeletePembiayaan(p)} title="Hapus pembiayaan" className="p-1.5 rounded-lg bg-rose-500/15 text-rose-500"><Trash2 className="w-3.5 h-3.5" /></button>
+                      </div>
+                    </div>
+                  );
+                })}
+                {sortedPembiayaan.length === 0 && (
+                  <div className={"p-6 rounded-2xl border text-center text-xs text-slate-400 " + cardBg}>Tidak ada data pembiayaan yang cocok.</div>
+                )}
+              </div>
+            )}
           </div>
         )}
 
