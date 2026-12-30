@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo, useRef } from "react";
 import { createClient } from "@supabase/supabase-js";
-import { Sun, Moon, Search, RefreshCw, Download, MessageCircle } from "lucide-react";
+import { Sun, Moon, Search, RefreshCw, Download, MessageCircle, Globe } from "lucide-react";
 import { useRouter } from "next/navigation";
 
 const SUPABASE_URL = "https://" + "eumtntpobiuflvcbkgdr" + ".supabase.co";
@@ -74,6 +74,7 @@ export default function HomePage() {
   const rp = (n: number) => (n > 0 ? "Rp " + Number(n).toLocaleString("id-ID") : "Hubungi Admin");
   const WA_BASE = "https://" + "api.whatsapp" + ".com/send?phone=6285136005456&text=";
   const waUrl = (msg: string) => WA_BASE + encodeURIComponent(msg);
+  const PORTFOLIO_URL = "https://" + "faridfauzi" + ".my.id";
 
   return (
     <div className={darkMode ? "min-h-screen bg-slate-950 text-slate-100 pb-24" : "min-h-screen bg-slate-100 text-slate-900 pb-24"}>
@@ -150,13 +151,24 @@ export default function HomePage() {
         )}
       </main>
 
-      <a
-        href={waUrl("Halo Sanjaya Motor Sport, saya ingin tanya stok unit motor.")}
-        className="fixed bottom-5 right-5 z-30 px-4 py-3 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg flex items-center gap-2 text-xs font-bold"
-      >
-        <MessageCircle className="w-5 h-5" />
-        <span>Chat WA</span>
-      </a>
+      <div className="fixed bottom-5 right-5 z-30 flex items-center gap-2">
+        <a
+          href={PORTFOLIO_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="px-3.5 py-2.5 rounded-full bg-slate-900/95 hover:bg-slate-800 text-amber-400 border border-amber-500/40 shadow-lg flex items-center gap-1.5 text-[11px] font-semibold backdrop-blur-sm transition"
+        >
+          <Globe className="w-3.5 h-3.5 shrink-0" />
+          <span>Pesan Aplikasi di Sini</span>
+        </a>
+        <a
+          href={waUrl("Halo Sanjaya Motor Sport, saya ingin tanya stok unit motor.")}
+          className="px-4 py-3 rounded-full bg-emerald-600 hover:bg-emerald-500 text-white shadow-lg flex items-center gap-2 text-xs font-bold shrink-0 transition"
+        >
+          <MessageCircle className="w-5 h-5" />
+          <span>Chat WA</span>
+        </a>
+      </div>
     </div>
   );
 }
