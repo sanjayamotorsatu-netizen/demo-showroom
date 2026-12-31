@@ -2,9 +2,10 @@ import { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'Sanjaya Motor Sport - Katalog & Stok',
-    short_name: 'Sanjaya Motor',
-    description: 'Katalog stok motor bekas berkualitas Sanjaya Motor Sport.',
+    name: 'Cemani Motor Sport (Demo) - Katalog & Pembukuan',
+    short_name: 'Cemani Demo',
+    description:
+      'Demo interaktif katalog stok dan pembukuan showroom kendaraan Cemani Motor Sport oleh Cemani Tech.',
     start_url: '/',
     display: 'standalone',
     background_color: '#0f172a',
