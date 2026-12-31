@@ -1,5 +1,5 @@
 // Simulasi Supabase Client 100% LocalStorage untuk Demo Publik Cemani Motor Sport
-// Tanpa koneksi jaringan eksternal (0% network request ke Supabase)
+// Tersinkron penuh dengan skema halaman Katalog (page.tsx) & Dashboard Pembukuan (admin/page.tsx)
 
 export type TableName =
   | 'motor'
@@ -9,576 +9,518 @@ export type TableName =
   | 'piutang_uang'
   | 'pengeluaran';
 
-export interface MotorItem {
+export interface MotorRecord {
   id: string;
+  created_at?: string;
   nama_motor: string;
-  merk: string;
-  tahun: number;
   warna: string;
-  plat_nomor: string;
-  kilometer: number;
-  transmisi: string;
-  pajak_status: string;
+  tahun: string;
+  no_polisi: string;
+  status: 'Ready' | 'Terjual' | 'Titipan';
+  harga_tawar: number;
+  tanggal_masuk: string | null;
+  beli_dari: string;
+  alamat_penjual: string;
   harga_beli: number;
-  biaya_servis: number;
+  nominal_pembelian: number;
+  pembiayaan: number;
+  tanggal_keluar: string | null;
+  jual_ke: string;
+  alamat_pembeli: string;
+  no_hp_pembeli: string;
   harga_jual: number;
-  harga_terjual: number | null;
-  status: 'Tersedia' | 'Terjual' | 'Booking';
-  pembeli: string | null;
-  tanggal_masuk: string;
-  tanggal_terjual: string | null;
-  foto_url: string;
-  gambar_url: string;
-  deskripsi: string;
-  catatan: string;
-  created_at: string;
+  jumlah_bayar: number;
 }
 
-export interface PembiayaanItem {
+export interface PembiayaanRecord {
   id: string;
   motor_id: string | null;
-  nama_motor: string;
-  nama_pembeli: string;
-  no_hp: string;
-  leasing: string;
-  harga_otr: number;
-  dp: number;
-  pokok_hutang: number;
-  tenor: number;
-  angsuran_per_bulan: number;
-  tenor_terbayar: number;
-  status: 'Aktif' | 'Lunas' | 'Menunggu Pencairan';
-  tanggal: string;
-  keterangan: string;
-  created_at: string;
-}
-
-export interface CatatanModalItem {
-  id: string;
-  tanggal: string;
-  jenis: 'Modal Masuk' | 'Penarikan Modal' | 'Investasi';
-  sumber: string;
+  no_polisi: string;
+  tanggal: string | null;
   nominal: number;
   keterangan: string;
-  created_at: string;
+  created_at?: string;
 }
 
-export interface PerkembanganModalItem {
+export interface CatatanModalRecord {
   id: string;
-  tanggal: string;
-  periode: string;
-  modal_awal: number;
-  nilai_aset_unit: number;
-  kas_tunai: number;
-  total_piutang: number;
-  total_kewajiban: number;
-  total_kekayaan_bersih: number;
-  catatan: string;
-  created_at: string;
-}
-
-export interface PiutangUangItem {
-  id: string;
-  tanggal: string;
-  nama_peminjam: string;
-  no_hp: string;
-  kategori: 'Tempo Pembeli' | 'Kasbon Staf' | 'Talangan Lainnya';
-  jumlah: number;
-  sudah_dibayar: number;
-  sisa: number;
-  jatuh_tempo: string;
-  status: 'Belum Lunas' | 'Cicil' | 'Lunas';
+  tanggal: string | null;
+  jenis: 'Tambah' | 'Kurang';
   keterangan: string;
-  created_at: string;
+  nominal: number;
+  created_at?: string;
 }
 
-export interface PengeluaranItem {
+export interface PerkembanganModalRecord {
   id: string;
-  tanggal: string;
-  kategori: 'Operasional' | 'Sewa Tempat' | 'Gaji & Komisi' | 'Pemasaran' | 'Perawatan & Detailing' | 'Lainnya';
-  deskripsi: string;
+  tanggal: string | null;
+  stock_motor: number;
+  piutang_motor: number;
+  piutang_uang: number;
+  uang_cash: number;
+  uang_bank: number;
+  utang: number;
+  pengeluaran?: number;
+  total_modal: number;
+  hasil: number;
+  created_at?: string;
+}
+
+export interface PiutangUangRecord {
+  id: string;
+  tanggal: string | null;
+  nama: string;
+  keterangan: string;
   nominal: number;
-  metode_bayar: 'Tunai' | 'Transfer BCA' | 'QRIS';
-  penanggung_jawab: string;
-  created_at: string;
+  dibayar: number;
+  created_at?: string;
+}
+
+export interface PengeluaranRecord {
+  id: string;
+  tanggal: string | null;
+  keterangan: string;
+  nominal: number;
+  created_at?: string;
 }
 
 export interface DemoDatabase {
-  motor: MotorItem[];
-  pembiayaan: PembiayaanItem[];
-  catatan_modal: CatatanModalItem[];
-  perkembangan_modal: PerkembanganModalItem[];
-  piutang_uang: PiutangUangItem[];
-  pengeluaran: PengeluaranItem[];
+  motor: MotorRecord[];
+  pembiayaan: PembiayaanRecord[];
+  catatan_modal: CatatanModalRecord[];
+  perkembangan_modal: PerkembanganModalRecord[];
+  piutang_uang: PiutangUangRecord[];
+  pengeluaran: PengeluaranRecord[];
 }
 
-const STORAGE_KEY = 'cemani_motor_sport_demo_db_v1';
+const STORAGE_KEY = 'cemani_motor_sport_demo_db_v2';
 
-// Helper untuk membuat ilustrasi SVG inline (100% offline, anti broken-image)
-function createMotorIllustration(title: string, badge: string, accentColor: string, bgStart: string, bgEnd: string): string {
-  const svg = `
-  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" width="800" height="500">
-    <defs>
-      <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="${bgStart}" />
-        <stop offset="100%" stop-color="${bgEnd}" />
-      </linearGradient>
-    </defs>
-    <rect width="800" height="500" fill="url(#bg)" />
-    <circle cx="670" cy="90" r="140" fill="${accentColor}" fill-opacity="0.12" />
-    <circle cx="130" cy="420" r="160" fill="${accentColor}" fill-opacity="0.10" />
-    <g transform="translate(175, 130)" fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" opacity="0.92">
-      <circle cx="95" cy="185" r="56" stroke="${accentColor}" stroke-width="12" />
-      <circle cx="95" cy="185" r="22" stroke="#e2e8f0" stroke-width="6" />
-      <circle cx="355" cy="185" r="56" stroke="${accentColor}" stroke-width="12" />
-      <circle cx="355" cy="185" r="22" stroke="#e2e8f0" stroke-width="6" />
-      <path d="M95 185 L180 185 L235 110 L300 110 L355 185" />
-      <path d="M165 115 L245 115 L285 75 L325 75" />
-      <path d="M125 125 L195 125 L220 155" />
-      <path d="M290 75 L340 165" />
-      <path d="M75 125 L135 100 L185 110" stroke="${accentColor}" stroke-width="10" />
-    </g>
-    <rect x="40" y="34" width="205" height="36" rx="18" fill="${accentColor}" />
-    <text x="142" y="57" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="700" fill="#ffffff" text-anchor="middle">${badge}</text>
-    <text x="40" y="425" font-family="system-ui, -apple-system, sans-serif" font-size="28" font-weight="800" fill="#ffffff">${title}</text>
-    <text x="40" y="458" font-family="system-ui, -apple-system, sans-serif" font-size="15" font-weight="500" fill="#cbd5e1">Cemani Motor Sport • Unit Inspeksi Bersertifikat</text>
-  </svg>`.trim();
-  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+function daysAgoDate(days: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() - days);
+  const yyyy = d.getFullYear();
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${yyyy}-${mm}-${dd}`;
+}
+
+function daysAgoIso(days: number, hour = 10): string {
+  const d = new Date();
+  d.setDate(d.getDate() - days);
+  d.setHours(hour, 0, 0, 0);
+  return d.toISOString();
 }
 
 function getInitialSeedData(): DemoDatabase {
-  const motor: MotorItem[] = [
+  const motor: MotorRecord[] = [
     {
       id: 'mtr-001',
+      created_at: daysAgoIso(8, 9),
       nama_motor: 'Honda Vario 160 ABS',
-      merk: 'Honda',
-      tahun: 2023,
       warna: 'Grande Matte Black',
-      plat_nomor: 'AD 4582 XY',
-      kilometer: 6400,
-      transmisi: 'Otomatis',
-      pajak_status: 'Hidup s/d Agu 2026',
+      tahun: '2023',
+      no_polisi: 'AD 4582 XY',
+      status: 'Ready',
+      harga_tawar: 25200000,
+      tanggal_masuk: daysAgoDate(8),
+      beli_dari: 'Bpk. Wahyu Nugroho',
+      alamat_penjual: 'Jl. Slamet Riyadi No. 112, Solo',
       harga_beli: 21500000,
-      biaya_servis: 350000,
-      harga_jual: 24800000,
-      harga_terjual: null,
-      status: 'Tersedia',
-      pembeli: null,
-      tanggal_masuk: '2025-02-02',
-      tanggal_terjual: null,
-      foto_url: createMotorIllustration('Honda Vario 160 ABS (2023)', 'MATIC PREMIUM', '#ef4444', '#0f172a', '#1e293b'),
-      gambar_url: createMotorIllustration('Honda Vario 160 ABS (2023)', 'MATIC PREMIUM', '#ef4444', '#0f172a', '#1e293b'),
-      deskripsi: 'Unit mulus seperti baru, kunci keyless 2 pcs lengkap, servis rutin AHASS, ban tebal bawaan pabrik.',
-      catatan: 'Ganti oli mesin, oli gardan, dan detailing bodi.',
-      created_at: '2025-02-02T09:00:00.000Z',
+      nominal_pembelian: 21500000,
+      pembiayaan: 350000,
+      tanggal_keluar: '',
+      jual_ke: '',
+      alamat_pembeli: '',
+      no_hp_pembeli: '',
+      harga_jual: 0,
+      jumlah_bayar: 0,
     },
     {
       id: 'mtr-002',
+      created_at: daysAgoIso(14, 10),
       nama_motor: 'Yamaha NMAX 155 Connected ABS',
-      merk: 'Yamaha',
-      tahun: 2022,
       warna: 'Prestige Silver',
-      plat_nomor: 'AD 6120 KV',
-      kilometer: 11800,
-      transmisi: 'Otomatis',
-      pajak_status: 'Hidup s/d Nov 2025',
+      tahun: '2022',
+      no_polisi: 'AD 6120 KV',
+      status: 'Ready',
+      harga_tawar: 27800000,
+      tanggal_masuk: daysAgoDate(14),
+      beli_dari: 'Ibu Ratna Dewi',
+      alamat_penjual: 'Kartasura, Sukoharjo',
       harga_beli: 24000000,
-      biaya_servis: 450000,
-      harga_jual: 27500000,
-      harga_terjual: null,
-      status: 'Tersedia',
-      pembeli: null,
-      tanggal_masuk: '2025-02-05',
-      tanggal_terjual: null,
-      foto_url: createMotorIllustration('Yamaha NMAX 155 ABS (2022)', 'MAXI SERIES', '#3b82f6', '#0f172a', '#172554'),
-      gambar_url: createMotorIllustration('Yamaha NMAX 155 ABS (2022)', 'MAXI SERIES', '#3b82f6', '#0f172a', '#172554'),
-      deskripsi: 'Kelistrikan normal, Y-Connect aktif, suspensi empuk, mesin halus tidak ada rembes, surat komplit BPKB & STNK.',
-      catatan: 'Servis CVT, ganti kampas rem belakang.',
-      created_at: '2025-02-05T10:30:00.000Z',
+      nominal_pembelian: 24000000,
+      pembiayaan: 450000,
+      tanggal_keluar: '',
+      jual_ke: '',
+      alamat_pembeli: '',
+      no_hp_pembeli: '',
+      harga_jual: 0,
+      jumlah_bayar: 0,
     },
     {
       id: 'mtr-003',
+      created_at: daysAgoIso(5, 11),
       nama_motor: 'Honda PCX 160 CBS',
-      merk: 'Honda',
-      tahun: 2023,
       warna: 'Marvelous Matte Silver',
-      plat_nomor: 'AD 3391 RM',
-      kilometer: 5200,
-      transmisi: 'Otomatis',
-      pajak_status: 'Hidup s/d Jan 2026',
+      tahun: '2023',
+      no_polisi: 'AD 3391 RM',
+      status: 'Ready',
+      harga_tawar: 29000000,
+      tanggal_masuk: daysAgoDate(5),
+      beli_dari: 'Mas Dimas Aditya',
+      alamat_penjual: 'Grogol, Sukoharjo',
       harga_beli: 25200000,
-      biaya_servis: 300000,
-      harga_jual: 28900000,
-      harga_terjual: null,
-      status: 'Tersedia',
-      pembeli: null,
-      tanggal_masuk: '2025-02-08',
-      tanggal_terjual: null,
-      foto_url: createMotorIllustration('Honda PCX 160 CBS (2023)', 'BEST SELLER', '#10b981', '#064e3b', '#0f172a'),
-      gambar_url: createMotorIllustration('Honda PCX 160 CBS (2023)', 'BEST SELLER', '#10b981', '#064e3b', '#0f172a'),
-      deskripsi: 'KM sangat rendah, bodi 98% mulus tanpa lecet jatuh, bagasi luas, siap pakai jarak jauh.',
-      catatan: 'Poles bodi dan cek aki.',
-      created_at: '2025-02-08T11:15:00.000Z',
+      nominal_pembelian: 20200000,
+      pembiayaan: 300000,
+      tanggal_keluar: '',
+      jual_ke: '',
+      alamat_pembeli: '',
+      no_hp_pembeli: '',
+      harga_jual: 0,
+      jumlah_bayar: 0,
     },
     {
       id: 'mtr-004',
+      created_at: daysAgoIso(42, 14),
       nama_motor: 'Kawasaki Ninja 250 FI ABS SE',
-      merk: 'Kawasaki',
-      tahun: 2021,
-      warna: 'Lime Green KRT Edition',
-      plat_nomor: 'B 4902 KRT',
-      kilometer: 8900,
-      transmisi: 'Manual 6-Speed',
-      pajak_status: 'Hidup s/d Sep 2025',
+      warna: 'Lime Green KRT',
+      tahun: '2021',
+      no_polisi: 'B 4902 KRT',
+      status: 'Ready',
+      harga_tawar: 51500000,
+      tanggal_masuk: daysAgoDate(42),
+      beli_dari: 'Bpk. Teguh Santoso',
+      alamat_penjual: 'Colomadu, Karanganyar',
       harga_beli: 44500000,
-      biaya_servis: 1250000,
-      harga_jual: 51000000,
-      harga_terjual: null,
-      status: 'Tersedia',
-      pembeli: null,
-      tanggal_masuk: '2025-02-10',
-      tanggal_terjual: null,
-      foto_url: createMotorIllustration('Kawasaki Ninja 250 FI SE', 'SPORT 250CC', '#22c55e', '#052e16', '#0f172a'),
-      gambar_url: createMotorIllustration('Kawasaki Ninja 250 FI SE', 'SPORT 250CC', '#22c55e', '#052e16', '#0f172a'),
-      deskripsi: 'Unit kolektor, knalpot standar & racing bonus, ban Battlax masih 90%, rangka lurus bebas laka.',
-      catatan: 'Ganti oli full synthetic Motul, tune-up injeksi, ganti filter oli.',
-      created_at: '2025-02-10T14:20:00.000Z',
+      nominal_pembelian: 44500000,
+      pembiayaan: 1250000,
+      tanggal_keluar: '',
+      jual_ke: '',
+      alamat_pembeli: '',
+      no_hp_pembeli: '',
+      harga_jual: 0,
+      jumlah_bayar: 0,
     },
     {
       id: 'mtr-005',
+      created_at: daysAgoIso(35, 9),
       nama_motor: 'Yamaha Aerox 155 CyberCity',
-      merk: 'Yamaha',
-      tahun: 2023,
       warna: 'CyberCity Matte Blue',
-      plat_nomor: 'AD 5017 ZP',
-      kilometer: 7300,
-      transmisi: 'Otomatis',
-      pajak_status: 'Hidup s/d Mei 2026',
+      tahun: '2023',
+      no_polisi: 'AD 5017 ZP',
+      status: 'Titipan',
+      harga_tawar: 26500000,
+      tanggal_masuk: daysAgoDate(35),
+      beli_dari: 'TITIPAN - Bpk. Hendro Wijaya',
+      alamat_penjual: 'Laweyan, Solo',
       harga_beli: 22800000,
-      biaya_servis: 400000,
-      harga_jual: 26200000,
-      harga_terjual: null,
-      status: 'Tersedia',
-      pembeli: null,
-      tanggal_masuk: '2025-02-14',
-      tanggal_terjual: null,
-      foto_url: createMotorIllustration('Yamaha Aerox 155 CyberCity', 'SPORTY MATIC', '#06b6d4', '#083344', '#0f172a'),
-      gambar_url: createMotorIllustration('Yamaha Aerox 155 CyberCity', 'SPORTY MATIC', '#06b6d4', '#083344', '#0f172a'),
-      deskripsi: 'Varian warna favorit anak muda, tarikan responsif, suspensi tabung ori, pajak panjang.',
-      catatan: 'Cek V-belt dan pembersihan ruang CVT.',
-      created_at: '2025-02-14T08:45:00.000Z',
+      nominal_pembelian: 22800000,
+      pembiayaan: 400000,
+      tanggal_keluar: '',
+      jual_ke: '',
+      alamat_pembeli: '',
+      no_hp_pembeli: '',
+      harga_jual: 0,
+      jumlah_bayar: 0,
     },
     {
       id: 'mtr-006',
+      created_at: daysAgoIso(28, 10),
       nama_motor: 'Honda Beat Street eSP',
-      merk: 'Honda',
-      tahun: 2022,
       warna: 'Street Matte Black',
-      plat_nomor: 'AD 2874 MN',
-      kilometer: 14500,
-      transmisi: 'Otomatis',
-      pajak_status: 'Hidup s/d Jul 2025',
-      harga_beli: 13500000,
-      biaya_servis: 250000,
-      harga_jual: 15900000,
-      harga_terjual: 15600000,
+      tahun: '2022',
+      no_polisi: 'AD 2874 MN',
       status: 'Terjual',
-      pembeli: 'Rizky Pratama',
-      tanggal_masuk: '2025-01-15',
-      tanggal_terjual: '2025-02-01',
-      foto_url: createMotorIllustration('Honda Beat Street eSP (2022)', 'UNIT TERJUAL', '#64748b', '#1e293b', '#0f172a'),
-      gambar_url: createMotorIllustration('Honda Beat Street eSP (2022)', 'UNIT TERJUAL', '#64748b', '#1e293b', '#0f172a'),
-      deskripsi: 'Motor harian super irit, kondisi terawat, siap kerja.',
-      catatan: 'Terjual tunai via transfer BCA.',
-      created_at: '2025-01-15T09:10:00.000Z',
+      harga_tawar: 16200000,
+      tanggal_masuk: daysAgoDate(28),
+      beli_dari: 'Sdr. Arif Hidayat',
+      alamat_penjual: 'Pasar Kliwon, Solo',
+      harga_beli: 13500000,
+      nominal_pembelian: 13500000,
+      pembiayaan: 250000,
+      tanggal_keluar: daysAgoDate(6),
+      jual_ke: 'Rizky Pratama',
+      alamat_pembeli: 'Banjarsari, Solo',
+      no_hp_pembeli: '0812-0000-1122',
+      harga_jual: 15800000,
+      jumlah_bayar: 15800000,
     },
     {
       id: 'mtr-007',
+      created_at: daysAgoIso(22, 13),
       nama_motor: 'Vespa Sprint S 150 i-get ABS',
-      merk: 'Vespa',
-      tahun: 2021,
       warna: 'Grey Materia',
-      plat_nomor: 'AD 3990 VS',
-      kilometer: 9100,
-      transmisi: 'Otomatis',
-      pajak_status: 'Hidup s/d Okt 2025',
-      harga_beli: 39000000,
-      biaya_servis: 850000,
-      harga_jual: 44500000,
-      harga_terjual: 43800000,
+      tahun: '2021',
+      no_polisi: 'AD 3990 VS',
       status: 'Terjual',
-      pembeli: 'Nadia Kusuma',
-      tanggal_masuk: '2025-01-20',
-      tanggal_terjual: '2025-02-09',
-      foto_url: createMotorIllustration('Vespa Sprint S 150 ABS', 'UNIT TERJUAL', '#f59e0b', '#451a03', '#0f172a'),
-      gambar_url: createMotorIllustration('Vespa Sprint S 150 ABS', 'UNIT TERJUAL', '#f59e0b', '#451a03', '#0f172a'),
-      deskripsi: 'Tangan pertama, buku servis resmi Piaggio lengkap, body full proteksi PPF.',
-      catatan: 'Terjual via pembiayaan Adira Finance.',
-      created_at: '2025-01-20T13:00:00.000Z',
+      harga_tawar: 44900000,
+      tanggal_masuk: daysAgoDate(22),
+      beli_dari: 'Ibu Clarissa Putri',
+      alamat_penjual: 'Solo Baru, Sukoharjo',
+      harga_beli: 39000000,
+      nominal_pembelian: 39000000,
+      pembiayaan: 850000,
+      tanggal_keluar: daysAgoDate(3),
+      jual_ke: 'Nadia Kusuma',
+      alamat_pembeli: 'Jebres, Solo',
+      no_hp_pembeli: '0813-0000-3344',
+      harga_jual: 44000000,
+      jumlah_bayar: 44000000,
     },
     {
       id: 'mtr-008',
+      created_at: daysAgoIso(19, 15),
       nama_motor: 'Honda CRF150L',
-      merk: 'Honda',
-      tahun: 2022,
       warna: 'Extreme Red',
-      plat_nomor: 'AD 6701 TR',
-      kilometer: 8200,
-      transmisi: 'Manual 5-Speed',
-      pajak_status: 'Hidup s/d Des 2025',
-      harga_beli: 26500000,
-      biaya_servis: 600000,
-      harga_jual: 30500000,
-      harga_terjual: 29800000,
+      tahun: '2022',
+      no_polisi: 'AD 6701 TR',
       status: 'Terjual',
-      pembeli: 'Bagas Santoso',
-      tanggal_masuk: '2025-01-25',
-      tanggal_terjual: '2025-02-12',
-      foto_url: createMotorIllustration('Honda CRF150L (2022)', 'UNIT TERJUAL', '#dc2626', '#450a0a', '#0f172a'),
-      gambar_url: createMotorIllustration('Honda CRF150L (2022)', 'UNIT TERJUAL', '#dc2626', '#450a0a', '#0f172a'),
-      deskripsi: 'Pemakaian aspal kota saja, belum pernah trabas berat, ban dual purpose tebal.',
-      catatan: 'Pembayaran DP + tempo 1 minggu (lunas sebagian).',
-      created_at: '2025-01-25T15:40:00.000Z',
+      harga_tawar: 30800000,
+      tanggal_masuk: daysAgoDate(19),
+      beli_dari: 'Mas Fajar Kurniawan',
+      alamat_penjual: 'Mojolaban, Sukoharjo',
+      harga_beli: 26500000,
+      nominal_pembelian: 26500000,
+      pembiayaan: 600000,
+      tanggal_keluar: daysAgoDate(2),
+      jual_ke: 'Bagas Santoso',
+      alamat_pembeli: 'Palur, Karanganyar',
+      no_hp_pembeli: '0857-0000-5566',
+      harga_jual: 30000000,
+      jumlah_bayar: 26000000,
     },
   ];
 
-  const pembiayaan: PembiayaanItem[] = [
+  const pembiayaan: PembiayaanRecord[] = [
     {
       id: 'pmb-001',
-      motor_id: 'mtr-007',
-      nama_motor: 'Vespa Sprint S 150 i-get ABS',
-      nama_pembeli: 'Nadia Kusuma',
-      no_hp: '0812-3400-8811',
-      leasing: 'Adira Finance',
-      harga_otr: 43800000,
-      dp: 12000000,
-      pokok_hutang: 31800000,
-      tenor: 24,
-      angsuran_per_bulan: 1720000,
-      tenor_terbayar: 1,
-      status: 'Aktif',
-      tanggal: '2025-02-09',
-      keterangan: 'Pencairan leasing Adira sudah masuk rekening showroom penuh.',
-      created_at: '2025-02-09T14:00:00.000Z',
+      motor_id: 'mtr-001',
+      no_polisi: 'AD 4582 XY',
+      tanggal: daysAgoDate(7),
+      nominal: 200000,
+      keterangan: 'Ganti oli mesin MPX2, oli gardan & filter udara',
+      created_at: daysAgoIso(7, 11),
     },
     {
       id: 'pmb-002',
-      motor_id: null,
-      nama_motor: 'Yamaha XMAX 250 Connected (2022)',
-      nama_pembeli: 'Hendra Wijaya',
-      no_hp: '0856-7712-9034',
-      leasing: 'BAF Syariah',
-      harga_otr: 56500000,
-      dp: 18500000,
-      pokok_hutang: 38000000,
-      tenor: 35,
-      angsuran_per_bulan: 1580000,
-      tenor_terbayar: 6,
-      status: 'Aktif',
-      tanggal: '2024-09-12',
-      keterangan: 'Unit arsip bulan September 2024, riwayat angsuran lancar.',
-      created_at: '2024-09-12T10:20:00.000Z',
+      motor_id: 'mtr-001',
+      no_polisi: 'AD 4582 XY',
+      tanggal: daysAgoDate(7),
+      nominal: 150000,
+      keterangan: 'Cuci salju & poles detailing bodi',
+      created_at: daysAgoIso(7, 14),
     },
     {
       id: 'pmb-003',
-      motor_id: null,
-      nama_motor: 'Honda Scoopy Prestige (2023)',
-      nama_pembeli: 'Siti Aminah',
-      no_hp: '0813-9921-4450',
-      leasing: 'FIFGROUP',
-      harga_otr: 19200000,
-      dp: 5000000,
-      pokok_hutang: 14200000,
-      tenor: 12,
-      angsuran_per_bulan: 1390000,
-      tenor_terbayar: 12,
-      status: 'Lunas',
-      tanggal: '2024-02-10',
-      keterangan: 'Pelunasan selesai dan BPKB sudah diserahkan ke konsumen.',
-      created_at: '2024-02-10T11:00:00.000Z',
+      motor_id: 'mtr-002',
+      no_polisi: 'AD 6120 KV',
+      tanggal: daysAgoDate(13),
+      nominal: 450000,
+      keterangan: 'Servis CVT lengkap & ganti kampas rem belakang',
+      created_at: daysAgoIso(13, 10),
+    },
+    {
+      id: 'pmb-004',
+      motor_id: 'mtr-003',
+      no_polisi: 'AD 3391 RM',
+      tanggal: daysAgoDate(4),
+      nominal: 300000,
+      keterangan: 'Cek aki, servis injeksi & coating bodi',
+      created_at: daysAgoIso(4, 15),
+    },
+    {
+      id: 'pmb-005',
+      motor_id: 'mtr-004',
+      no_polisi: 'B 4902 KRT',
+      tanggal: daysAgoDate(40),
+      nominal: 750000,
+      keterangan: 'Ganti oli Motul 5100 2L, filter oli & tune up 2 silinder',
+      created_at: daysAgoIso(40, 11),
+    },
+    {
+      id: 'pmb-006',
+      motor_id: 'mtr-004',
+      no_polisi: 'B 4902 KRT',
+      tanggal: daysAgoDate(39),
+      nominal: 500000,
+      keterangan: 'Ganti busi iridium & pembersihan rantai gir',
+      created_at: daysAgoIso(39, 13),
+    },
+    {
+      id: 'pmb-007',
+      motor_id: 'mtr-005',
+      no_polisi: 'AD 5017 ZP',
+      tanggal: daysAgoDate(33),
+      nominal: 400000,
+      keterangan: 'Ganti V-belt & roller CVT ori Yamaha',
+      created_at: daysAgoIso(33, 10),
+    },
+    {
+      id: 'pmb-008',
+      motor_id: 'mtr-006',
+      no_polisi: 'AD 2874 MN',
+      tanggal: daysAgoDate(26),
+      nominal: 250000,
+      keterangan: 'Servis ringan & ganti oli',
+      created_at: daysAgoIso(26, 9),
+    },
+    {
+      id: 'pmb-009',
+      motor_id: 'mtr-007',
+      no_polisi: 'AD 3990 VS',
+      tanggal: daysAgoDate(20),
+      nominal: 850000,
+      keterangan: 'Servis berkala Piaggio & poles full body',
+      created_at: daysAgoIso(20, 14),
+    },
+    {
+      id: 'pmb-010',
+      motor_id: 'mtr-008',
+      no_polisi: 'AD 6701 TR',
+      tanggal: daysAgoDate(18),
+      nominal: 600000,
+      keterangan: 'Ganti oli, stel rantai & ganti spakbor depan baru',
+      created_at: daysAgoIso(18, 12),
     },
   ];
 
-  const catatan_modal: CatatanModalItem[] = [
+  const catatan_modal: CatatanModalRecord[] = [
     {
       id: 'mdl-001',
-      tanggal: '2024-11-01',
-      jenis: 'Modal Masuk',
-      sumber: 'Modal Awal Owner (Bpk. Farid Fauzi)',
+      tanggal: daysAgoDate(60),
+      jenis: 'Tambah',
+      keterangan: 'Modal Awal Owner (Bpk. Farid Fauzi)',
       nominal: 150000000,
-      keterangan: 'Setoran modal awal pembukaan showroom Cemani Motor Sport.',
-      created_at: '2024-11-01T08:00:00.000Z',
+      created_at: daysAgoIso(60, 8),
     },
     {
       id: 'mdl-002',
-      tanggal: '2025-01-10',
-      jenis: 'Investasi',
-      sumber: 'Mitra Pemodal (Cemani Capital)',
+      tanggal: daysAgoDate(30),
+      jenis: 'Tambah',
+      keterangan: 'Suntikan Modal Kulakan Unit Sport (Cemani Capital)',
       nominal: 75000000,
-      keterangan: 'Tambahan modal kulakan khusus segmen sport 250cc & matic besar.',
-      created_at: '2025-01-10T09:30:00.000Z',
+      created_at: daysAgoIso(30, 9),
     },
     {
       id: 'mdl-003',
-      tanggal: '2025-02-03',
-      jenis: 'Penarikan Modal',
-      sumber: 'Prive Owner',
+      tanggal: daysAgoDate(10),
+      jenis: 'Kurang',
+      keterangan: 'Penarikan Prive / Bagi Hasil Owner',
       nominal: 10000000,
-      keterangan: 'Penarikan bagi hasil laba bulan Januari 2025.',
-      created_at: '2025-02-03T16:15:00.000Z',
+      created_at: daysAgoIso(10, 16),
     },
   ];
 
-  const perkembangan_modal: PerkembanganModalItem[] = [
+  const perkembangan_modal: PerkembanganModalRecord[] = [
     {
       id: 'pkb-001',
-      tanggal: '2024-11-30',
-      periode: 'Nov 2024',
-      modal_awal: 150000000,
-      nilai_aset_unit: 98000000,
-      kas_tunai: 57200000,
-      total_piutang: 0,
-      total_kewajiban: 0,
-      total_kekayaan_bersih: 155200000,
-      catatan: 'Bulan perdana operasional, 4 unit terjual.',
-      created_at: '2024-11-30T17:00:00.000Z',
+      tanggal: daysAgoDate(3),
+      stock_motor: 140750000,
+      piutang_motor: 4000000,
+      piutang_uang: 3800000,
+      uang_cash: 14500000,
+      uang_bank: 68200000,
+      utang: 5000000,
+      pengeluaran: 9645000,
+      total_modal: 215000000,
+      hasil: 11250000,
+      created_at: daysAgoIso(3, 17),
     },
     {
       id: 'pkb-002',
-      tanggal: '2024-12-31',
-      periode: 'Des 2024',
-      modal_awal: 150000000,
-      nilai_aset_unit: 112500000,
-      kas_tunai: 52800000,
-      total_piutang: 3500000,
-      total_kewajiban: 0,
-      total_kekayaan_bersih: 168800000,
-      catatan: 'Peningkatan penjualan akhir tahun sangat baik.',
-      created_at: '2024-12-31T17:00:00.000Z',
+      tanggal: daysAgoDate(15),
+      stock_motor: 158400000,
+      piutang_motor: 0,
+      piutang_uang: 2500000,
+      uang_cash: 11200000,
+      uang_bank: 49800000,
+      utang: 0,
+      pengeluaran: 6200000,
+      total_modal: 215000000,
+      hasil: 6900000,
+      created_at: daysAgoIso(15, 17),
     },
     {
       id: 'pkb-003',
-      tanggal: '2025-01-31',
-      periode: 'Jan 2025',
-      modal_awal: 225000000,
-      nilai_aset_unit: 158000000,
-      kas_tunai: 88400000,
-      total_piutang: 4500000,
-      total_kewajiban: 0,
-      total_kekayaan_bersih: 250900000,
-      catatan: 'Masuk tambahan investasi 75jt dan perputaran unit cepat.',
-      created_at: '2025-01-31T17:00:00.000Z',
-    },
-    {
-      id: 'pkb-004',
-      tanggal: '2025-02-18',
-      periode: 'Feb 2025 (Berjalan)',
-      modal_awal: 215000000,
-      nilai_aset_unit: 140750000,
-      kas_tunai: 112600000,
-      total_piutang: 6300000,
-      total_kewajiban: 0,
-      total_kekayaan_bersih: 259650000,
-      catatan: 'Kondisi kas sehat, 5 unit ready di display.',
-      created_at: '2025-02-18T17:00:00.000Z',
+      tanggal: daysAgoDate(30),
+      stock_motor: 112500000,
+      piutang_motor: 0,
+      piutang_uang: 0,
+      uang_cash: 18500000,
+      uang_bank: 98100000,
+      utang: 0,
+      pengeluaran: 4800000,
+      total_modal: 225000000,
+      hasil: 4100000,
+      created_at: daysAgoIso(30, 17),
     },
   ];
 
-  const piutang_uang: PiutangUangItem[] = [
+  const piutang_uang: PiutangUangRecord[] = [
     {
       id: 'ptg-001',
-      tanggal: '2025-02-12',
-      nama_peminjam: 'Bagas Santoso',
-      no_hp: '0819-4402-7721',
-      kategori: 'Tempo Pembeli',
-      jumlah: 4800000,
-      sudah_dibayar: 1000000,
-      sisa: 3800000,
-      jatuh_tempo: '2025-03-05',
-      status: 'Cicil',
-      keterangan: 'Sisa pelunasan Honda CRF150L (BPKB ditahan sampai lunas).',
-      created_at: '2025-02-12T16:00:00.000Z',
+      tanggal: daysAgoDate(12),
+      nama: 'Andi Saputra (Mekanik)',
+      keterangan: 'Kasbon keperluan keluarga (potong gaji bertahap)',
+      nominal: 2500000,
+      dibayar: 500000,
+      created_at: daysAgoIso(12, 11),
     },
     {
       id: 'ptg-002',
-      tanggal: '2025-02-14',
-      nama_peminjam: 'Andi Saputra (Mekanik)',
-      no_hp: '0857-2201-3309',
-      kategori: 'Kasbon Staf',
-      jumlah: 2500000,
-      sudah_dibayar: 0,
-      sisa: 2500000,
-      jatuh_tempo: '2025-03-01',
-      status: 'Belum Lunas',
-      keterangan: 'Kasbon keperluan keluarga, dipotong bertahap dari gaji.',
-      created_at: '2025-02-14T11:30:00.000Z',
+      tanggal: daysAgoDate(6),
+      nama: 'Biro Jasa Amanah',
+      keterangan: 'Talangan biaya mutasi & cabut berkas STNK',
+      nominal: 1800000,
+      dibayar: 0,
+      created_at: daysAgoIso(6, 14),
     },
     {
       id: 'ptg-003',
-      tanggal: '2025-01-22',
-      nama_peminjam: 'Biro Jasa Amanah',
-      no_hp: '0812-8877-1122',
-      kategori: 'Talangan Lainnya',
-      jumlah: 1750000,
-      sudah_dibayar: 1750000,
-      sisa: 0,
-      jatuh_tempo: '2025-02-01',
-      status: 'Lunas',
-      keterangan: 'Titipan biaya cabut berkas & mutasi STNK sudah selesai.',
-      created_at: '2025-01-22T14:10:00.000Z',
+      tanggal: daysAgoDate(25),
+      nama: 'Surya Detailing',
+      keterangan: 'Talangan pembelian mesin poles (sudah lunas)',
+      nominal: 1200000,
+      dibayar: 1200000,
+      created_at: daysAgoIso(25, 10),
     },
   ];
 
-  const pengeluaran: PengeluaranItem[] = [
+  const pengeluaran: PengeluaranRecord[] = [
     {
       id: 'pgl-001',
-      tanggal: '2025-02-01',
-      kategori: 'Sewa Tempat',
-      deskripsi: 'Sewa Ruko Showroom Jl. Raya Cemani (Bulan Februari)',
+      tanggal: daysAgoDate(20),
+      keterangan: 'Sewa Ruko Showroom Jl. Raya Cemani (Bulanan)',
       nominal: 4500000,
-      metode_bayar: 'Transfer BCA',
-      penanggung_jawab: 'Owner',
-      created_at: '2025-02-01T09:00:00.000Z',
+      created_at: daysAgoIso(20, 9),
     },
     {
       id: 'pgl-002',
-      tanggal: '2025-02-04',
-      kategori: 'Operasional',
-      deskripsi: 'Tagihan Listrik PLN, Air PDAM & Internet Fiber Showroom',
+      tanggal: daysAgoDate(15),
+      keterangan: 'Tagihan Listrik PLN, Air PDAM & Internet Fiber Showroom',
       nominal: 875000,
-      metode_bayar: 'QRIS',
-      penanggung_jawab: 'Staf Admin',
-      created_at: '2025-02-04T10:15:00.000Z',
+      created_at: daysAgoIso(15, 10),
     },
     {
       id: 'pgl-003',
-      tanggal: '2025-02-07',
-      kategori: 'Pemasaran',
-      deskripsi: 'Iklan Meta Ads & Boost Katalog Instagram / TikTok',
+      tanggal: daysAgoDate(10),
+      keterangan: 'Iklan Meta Ads & Promosi Katalog Instagram / TikTok',
       nominal: 650000,
-      metode_bayar: 'Transfer BCA',
-      penanggung_jawab: 'Staf Input',
-      created_at: '2025-02-07T13:45:00.000Z',
+      created_at: daysAgoIso(10, 13),
     },
     {
       id: 'pgl-004',
-      tanggal: '2025-02-11',
-      kategori: 'Perawatan & Detailing',
-      deskripsi: 'Pembelian cairan nano coating, sampo salju & lap microfiber',
+      tanggal: daysAgoDate(5),
+      keterangan: 'Cairan nano coating, sampo salju & lap microfiber',
       nominal: 420000,
-      metode_bayar: 'Tunai',
-      penanggung_jawab: 'Mekanik',
-      created_at: '2025-02-11T15:20:00.000Z',
+      created_at: daysAgoIso(5, 15),
     },
     {
       id: 'pgl-005',
-      tanggal: '2025-02-15',
-      kategori: 'Gaji & Komisi',
-      deskripsi: 'Uang makan & komisi penjualan 3 unit awal Februari',
+      tanggal: daysAgoDate(2),
+      keterangan: 'Uang makan, bensin operasional & komisi penjualan 3 unit',
       nominal: 3200000,
-      metode_bayar: 'Transfer BCA',
-      penanggung_jawab: 'Owner',
-      created_at: '2025-02-15T17:00:00.000Z',
+      created_at: daysAgoIso(2, 17),
     },
   ];
 
@@ -603,7 +545,6 @@ function generateId(prefix = 'id'): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
-// Memori cadangan bila kode dijalankan saat SSR di server Next.js
 let memoryFallbackDb: DemoDatabase | null = null;
 
 function readDatabase(): DemoDatabase {
@@ -625,8 +566,7 @@ function readDatabase(): DemoDatabase {
     const parsed = JSON.parse(raw) as Partial<DemoDatabase>;
     const seed = getInitialSeedData();
 
-    // Pastikan keenam tabel selalu tersedia dan berbentuk array
-    const normalized: DemoDatabase = {
+    return {
       motor: Array.isArray(parsed.motor) ? parsed.motor : seed.motor,
       pembiayaan: Array.isArray(parsed.pembiayaan) ? parsed.pembiayaan : seed.pembiayaan,
       catatan_modal: Array.isArray(parsed.catatan_modal) ? parsed.catatan_modal : seed.catatan_modal,
@@ -636,8 +576,6 @@ function readDatabase(): DemoDatabase {
       piutang_uang: Array.isArray(parsed.piutang_uang) ? parsed.piutang_uang : seed.piutang_uang,
       pengeluaran: Array.isArray(parsed.pengeluaran) ? parsed.pengeluaran : seed.pengeluaran,
     };
-
-    return normalized;
   } catch {
     const seed = getInitialSeedData();
     try {
@@ -736,8 +674,9 @@ class LocalQueryBuilder<Row extends Record<string, any> = Record<string, any>>
     return this;
   }
 
-  delete() {
+  delete(options?: { count?: 'exact' | 'planned' | 'estimated' }) {
     this.operation = 'delete';
+    if (options?.count) this.wantCount = true;
     return this;
   }
 
@@ -748,6 +687,33 @@ class LocalQueryBuilder<Row extends Record<string, any> = Record<string, any>>
 
   neq(column: string, value: any) {
     this.filters.push((row) => row?.[column] !== value);
+    return this;
+  }
+
+  is(column: string, value: null | boolean) {
+    this.filters.push((row) => {
+      const cell = row?.[column];
+      if (value === null) return cell === null || cell === undefined;
+      return cell === value;
+    });
+    return this;
+  }
+
+  not(column: string, operator: string, value: any) {
+    this.filters.push((row) => {
+      const cell = row?.[column];
+      if (operator === 'is') {
+        if (value === null) return cell !== null && cell !== undefined;
+        return cell !== value;
+      }
+      if (operator === 'eq') return cell !== value;
+      if (operator === 'in' && Array.isArray(value)) return !value.includes(cell);
+      if (operator === 'ilike') {
+        const clean = String(value).replace(/%/g, '').toLowerCase();
+        return !String(cell ?? '').toLowerCase().includes(clean);
+      }
+      return true;
+    });
     return this;
   }
 
@@ -818,8 +784,8 @@ class LocalQueryBuilder<Row extends Record<string, any> = Record<string, any>>
         const valA = a?.[rule.column];
         const valB = b?.[rule.column];
         if (valA === valB) continue;
-        if (valA === null || valA === undefined) return rule.ascending ? 1 : -1;
-        if (valB === null || valB === undefined) return rule.ascending ? -1 : 1;
+        if (valA === null || valA === undefined || valA === '') return rule.ascending ? 1 : -1;
+        if (valB === null || valB === undefined || valB === '') return rule.ascending ? -1 : 1;
 
         let cmp = 0;
         if (typeof valA === 'number' && typeof valB === 'number') {
@@ -909,20 +875,6 @@ class LocalQueryBuilder<Row extends Record<string, any> = Record<string, any>>
             id: item?.id || generateId(this.table.slice(0, 3)),
             created_at: item?.created_at || now,
           };
-
-          // Sinkronisasi foto_url & gambar_url bila tabel motor diisi salah satu saja
-          if (this.table === 'motor') {
-            const fallbackImg = createMotorIllustration(
-              record.nama_motor || 'Unit Motor Baru',
-              record.merk ? String(record.merk).toUpperCase() : 'SHOWROOM',
-              '#3b82f6',
-              '#0f172a',
-              '#1e293b'
-            );
-            record.foto_url = record.foto_url || record.gambar_url || fallbackImg;
-            record.gambar_url = record.gambar_url || record.foto_url || fallbackImg;
-          }
-
           return record as Row;
         });
 
@@ -935,6 +887,7 @@ class LocalQueryBuilder<Row extends Record<string, any> = Record<string, any>>
         return {
           data: deepClone(inserted),
           error: null,
+          count: this.wantCount ? inserted.length : undefined,
           status: 201,
           statusText: 'Created',
         };
@@ -988,6 +941,7 @@ class LocalQueryBuilder<Row extends Record<string, any> = Record<string, any>>
         return {
           data: deepClone(updatedRows),
           error: null,
+          count: this.wantCount ? updatedRows.length : undefined,
           status: 200,
           statusText: 'OK',
         };
@@ -1010,6 +964,7 @@ class LocalQueryBuilder<Row extends Record<string, any> = Record<string, any>>
         return {
           data: this.returnDataAfterMutation ? deepClone(deletedRows) : null,
           error: null,
+          count: this.wantCount ? deletedRows.length : undefined,
           status: 200,
           statusText: 'OK',
         };
@@ -1039,13 +994,11 @@ class LocalQueryBuilder<Row extends Record<string, any> = Record<string, any>>
   }
 }
 
-// Simulasi object supabase agar kompatibel penuh dengan pemanggilan standar
 export const supabase = {
   from<Row extends Record<string, any> = Record<string, any>>(table: TableName | string) {
     return new LocalQueryBuilder<Row>(table as TableName);
   },
 
-  // Mock ringan untuk storage agar tidak error bila ada komponen yang memanggilnya
   storage: {
     from(_bucket: string) {
       return {
@@ -1071,7 +1024,6 @@ export const supabase = {
     },
   },
 
-  // Mock ringan untuk auth agar tetap aman pada mode demo tanpa password
   auth: {
     async getSession() {
       return { data: { session: null }, error: null };
