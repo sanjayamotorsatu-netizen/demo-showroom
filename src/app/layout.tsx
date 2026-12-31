@@ -2,8 +2,9 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Sanjaya Motor Sport — Katalog Stok Motor Bekas Berkualitas",
-  description: "Daftar stok unit motor bekas siap pakai di Sanjaya Motor Sport.",
+  title: "Cemani Motor Sport (Demo) — Katalog & Pembukuan Showroom",
+  description:
+    "Demo interaktif aplikasi katalog stok dan pembukuan showroom kendaraan oleh Cemani Tech (contohshowroom.faridfauzi.my.id). Seluruh data bersifat fiktif dan tersimpan di browser Anda.",
   manifest: "/manifest.webmanifest",
   icons: {
     icon: "/image_6caf49b0.jpg",
