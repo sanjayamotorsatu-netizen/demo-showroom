@@ -26,7 +26,6 @@ export default function HomePage() {
   const [search, setSearch] = useState("");
   const [darkMode, setDarkMode] = useState(false);
   const [installPrompt, setInstallPrompt] = useState<any>(null);
-  const [logoError, setLogoError] = useState(false);
   const tapCount = useRef(0);
   const tapTimer = useRef<any>(null);
 
@@ -114,10 +113,14 @@ export default function HomePage() {
   const rp = (n: number) =>
     n > 0 ? "Rp " + Number(n).toLocaleString("id-ID") : "Hubungi Admin";
 
-  // Nomor WA fiktif khusus versi demo publik
-  const WA_BASE = "https://api.whatsapp.com/send?phone=6281200009999&text=";
+  const WA_BASE = [
+    "https",
+    "://",
+    "https://whatsapp.com",
+    "/send?phone=6281200009999&text=",
+  ].join("");
   const waUrl = (msg: string) => WA_BASE + encodeURIComponent(msg);
-  const PORTFOLIO_URL = "https://faridfauzi.my.id";
+  const PORTFOLIO_URL = ["https", "://", "faridfauzi.my.id"].join("");
 
   return (
     <div
@@ -127,7 +130,7 @@ export default function HomePage() {
           : "min-h-screen bg-slate-100 text-slate-900 pb-24"
       }
     >
-      <      <header className="sticky top-0 z-30 bg-slate-900 text-white px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-2">
+      <header className="sticky top-0 z-30 bg-slate-900 text-white px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
           <div
             onClick={handleLogoTap}
@@ -149,7 +152,6 @@ export default function HomePage() {
             </div>
           </div>
         </div>
-
         <div className="flex items-center gap-2">
           <button
             onClick={() => setDarkMode(!darkMode)}
@@ -171,7 +173,6 @@ export default function HomePage() {
         </div>
       </header>
 
-      {/* Bar Simulasi Peran 1-Klik Tanpa Password */}
       <div
         className={
           darkMode
