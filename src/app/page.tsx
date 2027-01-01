@@ -127,24 +127,14 @@ export default function HomePage() {
           : "min-h-screen bg-slate-100 text-slate-900 pb-24"
       }
     >
-      <header className="sticky top-0 z-30 bg-slate-900 text-white px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-2">
+      <      <header className="sticky top-0 z-30 bg-slate-900 text-white px-4 py-3 border-b border-slate-800 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2.5">
-          {!logoError ? (
-            <img
-              src="/image_6caf49b0.jpg"
-              alt="CMS"
-              onClick={handleLogoTap}
-              onError={() => setLogoError(true)}
-              className="w-9 h-9 rounded-lg object-cover border border-amber-500/40 cursor-pointer select-none active:scale-95 transition"
-            />
-          ) : (
-            <div
-              onClick={handleLogoTap}
-              className="w-9 h-9 rounded-lg bg-amber-500 text-slate-950 font-black text-xs flex items-center justify-center border border-amber-400 cursor-pointer select-none active:scale-95 transition"
-            >
-              CMS
-            </div>
-          )}
+          <div
+            onClick={handleLogoTap}
+            className="w-9 h-9 rounded-lg bg-amber-500 text-slate-950 font-black text-xs flex items-center justify-center border border-amber-400 cursor-pointer select-none active:scale-95 transition shrink-0"
+          >
+            CMS
+          </div>
           <div>
             <div className="flex items-center gap-1.5">
               <span className="font-bold text-amber-400 text-sm leading-tight">
@@ -159,6 +149,7 @@ export default function HomePage() {
             </div>
           </div>
         </div>
+
         <div className="flex items-center gap-2">
           <button
             onClick={() => setDarkMode(!darkMode)}
