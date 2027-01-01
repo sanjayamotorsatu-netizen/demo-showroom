@@ -113,14 +113,15 @@ export default function HomePage() {
   const rp = (n: number) =>
     n > 0 ? "Rp " + Number(n).toLocaleString("id-ID") : "Hubungi Admin";
 
-  const WA_BASE = [
-    "https",
-    "://",
-    "https://whatsapp.com",
-    "/send?phone=6281200009999&text=",
-  ].join("");
-  const waUrl = (msg: string) => WA_BASE + encodeURIComponent(msg);
-  const PORTFOLIO_URL = ["https", "://", "faridfauzi.my.id"].join("");
+    const WA_NUMBER = "6285736664393";
+  const WA_BASE = ["https", "://", "wa", ".", "me", "/", WA_NUMBER, "?text="].join("");
+  const waUrl = (_msg?: string) =>
+    WA_BASE +
+    encodeURIComponent(
+      "Halo Cemani Tech, saya sudah mencoba demo aplikasi Showroom dan tertarik pesan sistem PWA seperti ini untuk usaha saya."
+    );
+  const PORTFOLIO_URL = ["https", "://", "faridfauzi", ".", "my", ".", "id"].join("");
+
 
   return (
     <div
